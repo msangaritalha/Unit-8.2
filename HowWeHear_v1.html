@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<!--
+  THREE READS: solo close-reading activity (one self-contained HTML file)
+  Built for 8th grade science (OpenSciEd 8.2 Lesson 12), reusable for any reading.
+
+  HOW IT'S ORGANIZED
+  - <script id="cfg">  All the content: title, reading text, word list, guiding questions,
+                       Read 3 questions. Edit this JSON (or use "Teacher setup" at the
+                       bottom of the page) to swap in a new reading.
+      text      blank line = new paragraph, "# " = heading, "> " = source note, URLs become video buttons
+      glossary  word = student-friendly definition | Spanish
+      guiding   P1: question >> exact phrase from P1   (phrase powers "Show me where")
+      r3q       question >> phrase; phrase             (phrases power the "Need a hint?" paragraph tips)
+  - Read aloud uses the browser's built-in speechSynthesis with word-by-word highlighting.
+  - Student work saves in localStorage (per device, per reading) and exports via
+    "Copy for Google Docs" (rich-text clipboard) or a .docx built in the page (no libraries).
+  - Tours: the TOURS object (intro + one short tour per read). Help: the FAQ array. Both have en and es.
+  - Spanish: *_es fields in cfg. text_es must match the English sentence by sentence so
+    numbers, highlights and boxes line up. The English / Español / Both switch hides if empty.
+
+  OUTSIDE CLAUDE: everything works except features that use window.claude
+  (Ask Claude definitions, Draft with Claude, Save for students, Download Word file);
+  those hide or show a message automatically. Opened as a local file, it runs fully offline
+  except the Lexend font.
+-->
+<html lang="en">
+<head data-own>
+<meta charset="utf-8" data-own>
+<meta name="viewport" content="width=device-width, initial-scale=1" data-own>
+<title data-own>Three Reads: How We Hear</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" data-own>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" rel="stylesheet" data-own>
+<style data-own>
+/* VOICE: calm, encouraging classroom tool; very readable for multilingual learners
+   IDEA: a printed reading handout a student marks up with pen, highlighter and box
+   PICTURE: the reading itself with live marks, plus a simple sound-path diagram
+   COLOUR and TYPE: OpenSciEd maroon band, white paper; red pen, yellow highlighter, blue/teal boxes; Lexend
+   LAYOUT: maroon header with read tabs, paper left, task panel right, audio bar pinned to the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#efe8e6,#141113);--paper:light-dark(#fff,#1f1a1c);--ink:light-dark(#1d1a1c,#efe9eb);--mute:light-dark(#685f63,#aba1a6);--line:light-dark(#ddd3d1,#3a3235);--brand:#7d2435;--brand2:light-dark(#7d2435,#ee9aa8);--pen:light-dark(#d0342c,#ff6b61);--hl:light-dark(#ffe45c,#6f5f0c);--q1:light-dark(#1f5fd1,#7aa8ff);--q2:light-dark(#0b7f72,#4fd1c0);--q3:light-dark(#8a4fd1,#c39dff);--soft:light-dark(#f7f2f1,#272124)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lexend,system-ui,sans-serif;overflow-x:clip;padding-bottom:150px}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--q1);outline-offset:2px}
+.top{background:var(--brand);color:#fff;padding:20px max(4vw,16px) 0}
+.top .in{max-width:1240px;margin:0 auto}
+.top h1{font-size:clamp(28px,4.4vw,44px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.top p{margin:0 0 16px;opacity:.88;font-size:15px;max-width:70ch}
+.tabs{display:flex;gap:6px;overflow-x:auto}
+.tab{flex:none;border:0;border-radius:12px 12px 0 0;background:rgba(255,255,255,.14);color:#fff;padding:10px 16px;min-height:52px;text-align:left;line-height:1.25}
+.tab b{display:block;font-size:16px}.tab span{font-size:13px;opacity:.9}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;padding:20px max(3vw,12px);display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px;align-items:start}
+.paper{background:var(--paper);border-radius:14px;padding:clamp(18px,4vw,44px);box-shadow:0 1px 0 var(--line),0 12px 30px rgba(0,0,0,.07)}
+.side{position:sticky;top:12px;max-height:calc(100vh - 160px);overflow:auto;display:grid;gap:14px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+.card{background:var(--paper);border-radius:14px;padding:18px;box-shadow:0 1px 0 var(--line)}
+.card h2{font-size:20px;line-height:1.2;margin:0 0 6px}
+.card h3{font-size:16px;margin:14px 0 6px}
+.card p{margin:0 0 8px}
+.rt{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 14px}
+.banner{border:2px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 22px;background:var(--soft)}
+.banner .bl{font-weight:600;font-size:14px;color:var(--brand2);margin-bottom:6px}
+.banner ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.rq{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:8px;border:2px solid transparent}
+.m3 .rq{cursor:pointer}.m3 .rq.on{border-color:var(--qc);background:var(--paper)}
+.qtag{flex:none;background:var(--qc);color:#fff;font-weight:700;font-size:13px;border-radius:6px;padding:1px 7px;margin-top:2px}
+.bd{margin:8px 0 0;font-size:14px;color:var(--mute)}
+.rh{font-size:21px;line-height:1.3;color:var(--brand2);margin:30px 0 8px;text-wrap:balance}
+.para{margin:0 0 18px}
+.pnum{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);margin-bottom:2px}
+.pnum b{color:var(--ink);font-size:14px}
+.para p{margin:0;font-size:19px;line-height:2.05}
+.note p{font-size:16px;line-height:1.9;color:var(--mute)}
+.w{cursor:pointer;border-radius:5px;padding:0 1px;-webkit-tap-highlight-color:transparent}
+@media(hover:hover){.w:hover{background:color-mix(in srgb,var(--q1) 14%,transparent)}}
+.w.circ{box-shadow:0 0 0 2px var(--pen);border-radius:999px;padding:0 5px}
+.s{border-radius:4px}
+.s.hl{background:linear-gradient(transparent 14%,var(--hl) 14%,var(--hl) 90%,transparent 90%);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.s.bx{border:2px solid var(--qc);padding:2px 3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.s.bx::before{content:attr(data-q);font-size:12px;font-weight:700;background:var(--qc);color:#fff;border-radius:4px;padding:0 5px;margin-right:5px;vertical-align:2px}
+.sn{display:inline-block;font-size:11px;font-weight:700;line-height:1;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 5px;margin-right:4px;vertical-align:5px;text-decoration:none}
+.m3 .sn{color:#fff;background:var(--brand2);border-color:var(--brand2);font-size:12px}
+.evn{font-weight:700;margin-right:6px;white-space:nowrap}
+.s.say{text-decoration:underline 2px color-mix(in srgb,var(--brand2) 45%,transparent);text-underline-offset:6px}
+.w.now{background:var(--brand);color:#fff}
+.s.flash{animation:fl 1.4s 2}
+@keyframes fl{50%{background:color-mix(in srgb,var(--q1) 32%,transparent)}}
+.watch{display:inline-block;font-size:14px;line-height:1.4;padding:2px 10px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--brand2);text-decoration:none;font-weight:600;white-space:nowrap}
+.gq{display:none;margin:12px 0 4px;border-left:4px solid var(--brand2);background:var(--soft);border-radius:0 12px 12px 0;padding:12px 14px}
+.m2 .gq{display:block}
+.gqh{font-weight:700;font-size:14px;color:var(--brand2);margin-bottom:6px}
+.q{margin:0 0 10px}
+.q label{display:block;font-size:15px;font-weight:600;margin-bottom:4px}
+textarea,input[type=text]{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);padding:8px 10px;font-size:16px;line-height:1.45;resize:vertical}
+.btn,.mini{border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:8px 14px;min-height:44px;font-weight:600}
+.mini{min-height:36px;padding:4px 10px;font-size:14px;border-radius:8px}
+.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.pplay{border:0;background:none;color:var(--brand2);font-weight:600;font-size:13px;padding:6px 4px;min-height:36px}
+.chk{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.chk li{display:flex;gap:8px;align-items:flex-start;font-size:15px}
+.chk li::before{content:"";flex:none;width:20px;height:20px;margin-top:2px;border:2px solid var(--line);border-radius:6px}
+.chk li.ok::before{background:var(--q2);border-color:var(--q2);box-shadow:inset 0 0 0 3px var(--paper)}
+.chk li.ok{color:var(--mute)}
+.hint{color:var(--mute);font-size:14px}
+.es{color:var(--q2);font-size:14px}
+.wb{border-top:1px solid var(--line);padding:10px 0}
+.wbh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.wbh b{font-size:17px;box-shadow:0 0 0 2px var(--pen);border-radius:999px;padding:0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{border:2px solid var(--qc);background:var(--paper);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:40px;font-weight:600}
+.chip.on{background:var(--qc);color:#fff}
+.ev{margin:6px 0;padding:8px 10px;border-left:3px solid var(--qc);background:var(--soft);border-radius:0 8px 8px 0;font-size:15px}
+.fb{font-size:14px;margin:6px 0;color:var(--mute)}
+.fig1{margin:6px 0 22px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.fig1 svg{width:100%;height:auto;display:block}
+.fig1 figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+.player{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--paper);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.08);padding:10px max(3vw,12px) calc(10px + env(safe-area-inset-bottom))}
+.player .in{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.player label{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.player select{border:1.5px solid var(--line);border-radius:8px;background:var(--paper);min-height:40px;max-width:180px;font-size:15px}
+.spot{flex:1 1 260px;font-size:15px;line-height:1.35;min-height:40px;display:flex;align-items:center}
+.spot b{color:var(--brand2);margin-right:6px}
+#pop{position:absolute;z-index:60;width:min(320px,92vw);background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:12px 14px}
+#pop .ph{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+#pop .ph b{font-size:18px;flex:1}
+#pop p{margin:0 0 8px;font-size:15px}
+#pop .btn{width:100%}
+.x{border:0;background:none;font-size:24px;line-height:1;min-width:36px;min-height:36px;color:var(--mute)}
+.setup{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:4vh 12px}
+.setup .card{width:min(820px,100%);display:grid;gap:10px}
+.setup label{font-weight:600;font-size:14px}
+.setup .row{display:flex;flex-wrap:wrap;gap:8px}
+.foot{max-width:1240px;margin:0 auto;padding:0 max(3vw,12px);text-align:right}
+.foot button{border:0;background:none;color:var(--mute);font-size:14px;text-decoration:underline;min-height:44px}
+.steps{margin:10px 0;padding-left:22px;font-size:15px}.steps li{margin:2px 0}
+.prev{border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-height:420px;overflow:auto;background:#fff;color:#1d1a1c;font-size:14px;line-height:1.6}.prev h1{font-size:20px;margin:0 0 6px}.prev h2{font-size:17px;margin:14px 0 4px;color:#7d2435}.prev h3{font-size:15px;margin:10px 0 2px}.prev p{margin:0 0 6px}
+.sr{position:absolute;left:-9999px;width:1px;height:1px}
+@media(max-width:600px){.player .in{gap:6px 8px}.player label span{display:none}.player .btn{padding:6px 10px;min-height:44px}.player select{max-width:110px}.spot{flex-basis:100%;font-size:13px;min-height:0}#restart{font-size:14px}}
+.hrow{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 16px}.hrow h1{flex:1 1 300px}
+.langsw{display:flex;flex:none;background:rgba(255,255,255,.16);border-radius:999px;padding:4px;gap:2px;margin-top:2px}.langsw[hidden]{display:none}
+.langsw button{border:0;background:none;color:#fff;border-radius:999px;padding:6px 14px;min-height:40px;font-weight:600;font-size:15px;white-space:nowrap}
+.langsw button[aria-pressed=true]{background:#fff;color:var(--brand)}
+.estr{margin:10px 0 0;padding:6px 14px 10px;border-left:3px solid var(--q2);background:color-mix(in srgb,var(--q2) 8%,transparent);border-radius:0 10px 10px 0}
+.para .estr p{font-size:16px;line-height:1.8}.estr .pplay{color:var(--q2)}
+.qes{display:block;font-weight:400;color:var(--q2);font-size:.92em;margin-top:2px}
+.rhes{display:block;font-size:16px;color:var(--q2);font-weight:600;margin-top:2px}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-all;margin-top:8px}
+.time{display:inline-block;font-size:13px;font-weight:600;color:var(--brand2);background:var(--soft);border-radius:999px;padding:3px 10px;margin:0 0 8px}
+.helpbtn{margin-left:auto;border:2px solid var(--brand2);color:var(--brand2);background:var(--paper);border-radius:999px;padding:6px 16px;min-height:44px;font-weight:700}
+.tour-block{position:fixed;inset:0;z-index:89;background:transparent}.tour-block.dim{background:rgba(20,10,14,.62)}
+.tour-hole{position:fixed;z-index:90;border-radius:12px;box-shadow:0 0 0 4px #fff,0 0 0 9999px rgba(20,10,14,.62);pointer-events:none;transition:all .25s}
+.tour-card{position:fixed;z-index:91;width:min(370px,calc(100vw - 24px));background:var(--paper);color:var(--ink);border-radius:14px;padding:16px 18px;box-shadow:0 18px 40px rgba(0,0,0,.3);transition:top .25s,left .25s}
+.tour-card h2{font-size:20px;line-height:1.2;margin:0 0 6px}.tour-card p{margin:0 0 12px;font-size:16px}
+.tour-card .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tour-card .ct{font-size:13px;color:var(--mute);margin-right:auto}
+.dots{display:flex;gap:5px;margin:0 0 10px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--brand2)}
+.faq details{border-top:1px solid var(--line);padding:4px 0}.faq summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px;list-style-position:outside}
+.faq details p{margin:0 0 10px;color:var(--ink)}.faq h3{font-size:14px;color:var(--brand2);margin:16px 0 2px}
+@media(prefers-reduced-motion:reduce){.tour-hole,.tour-card{transition:none}}
+@media(prefers-reduced-motion:reduce){.s.flash{animation:none;outline:3px solid var(--q1)}}
+@media print{.player,.tabs,.foot,.side{display:none}.wrap{display:block}}
+</style>
+</head>
+<body class="m1">
+<header class="top" data-own><div class="in">
+<div class="hrow"><h1 id="ttl">Three Reads</h1><div class="langsw" id="langsw" role="group" aria-label="Language / Idioma"><button data-lang="en" aria-pressed="true">English</button><button data-lang="es" aria-pressed="false">Español</button><button data-lang="both" aria-pressed="false">Both · Ambos</button></div></div>
+<p id="sub">Read the same text three times. Each read has one job. Use the audio bar at the bottom to listen while you read along.</p>
+<div class="tabs" role="tablist" id="tabs"></div>
+</div></header>
+<main class="wrap" data-own>
+<article class="paper" id="reading" aria-live="off"></article>
+<aside class="side" id="side"></aside>
+</main>
+<div class="foot" data-own><button id="openSetup">Teacher setup: change the reading</button></div>
+<div class="player" data-own><div class="in">
+<button id="play" class="btn pri">▶ Read aloud</button>
+<button id="restart" class="btn">Start over</button>
+<label><span id="lsp">Speed</span> <select id="rate"><option value="0.6">Slow</option><option value="0.75">Slower</option><option value="0.9" selected>Normal</option><option value="1.05">Faster</option></select></label>
+<label><span id="lvo">Voice</span> <select id="voice"></select></label>
+<div class="spot" id="spot">Press Read aloud. Each word lights up as it is read.</div>
+<button class="helpbtn" id="helpBtn" aria-haspopup="dialog">? Help</button>
+</div></div>
+<div id="pop" hidden data-own></div>
+<template id="fig-ear" data-own>
+<svg viewBox="0 0 640 190" role="img" aria-label="Path of a sound: eardrum, ear bones, cochlea with basilar membrane and hair cells, nerve, brain">
+<g fill="none" stroke="#7d2435" stroke-width="2.5" stroke-linecap="round"><path d="M22 80q10 20 0 40"/><path d="M36 70q15 30 0 60"/><path d="M50 62q19 38 0 76"/></g>
+<ellipse cx="88" cy="100" rx="9" ry="34" fill="#e7b9c2" stroke="#7d2435" stroke-width="2"/>
+<g fill="#d9cfc4" stroke="#6b5d52" stroke-width="2"><rect x="108" y="92" width="16" height="16" rx="5"/><rect x="128" y="88" width="14" height="24" rx="6"/><rect x="146" y="93" width="18" height="14" rx="5"/></g>
+<rect x="180" y="62" width="262" height="76" rx="38" fill="#cfe3f7" stroke="#5d86b5" stroke-width="2"/>
+<line x1="196" y1="100" x2="428" y2="100" stroke="#173f84" stroke-width="5" stroke-linecap="round"/>
+<g stroke="#7d2435" stroke-width="2.5" stroke-linecap="round"><path d="M206 103v9M226 103v9M246 103v9M266 103v9M286 103v9M306 103v9M326 103v9M346 103v9M366 103v9M386 103v9M406 103v9"/></g>
+<path d="M444 100h80" stroke="#7d2435" stroke-width="3" stroke-dasharray="7 6"/><path d="M520 92l10 8-10 8" fill="none" stroke="#7d2435" stroke-width="3"/>
+<ellipse cx="584" cy="100" rx="46" ry="36" fill="#f2c6cf" stroke="#7d2435" stroke-width="2"/>
+<g font-family="Lexend,sans-serif" font-size="13" text-anchor="middle" fill="currentColor">
+<text x="88" y="158">Eardrum</text><text x="136" y="74">Ear bones</text><text x="311" y="48">Cochlea (shown uncoiled), filled with fluid</text>
+<text x="311" y="90" fill="#173f84" font-weight="600">Basilar membrane</text><text x="311" y="129" fill="#7d2435">hair cells</text>
+<text x="196" y="160" text-anchor="start" font-size="12">high pitch (base)</text><text x="428" y="160" text-anchor="end" font-size="12">low pitch (tip)</text>
+<text x="484" y="84" font-size="12">electrical signal</text><text x="584" y="105" fill="#4a1520" font-weight="600">Brain</text></g>
+</svg>
+</template>
+<script type="application/json" id="cfg" data-own>{"title": "Three Reads: How We Hear", "rtitle": "Information from the Experts", "text": "> The information summarized from these interview questions was compiled with the help of Dr. Keith Lertsburapa (an otolaryngologist with Amita Health in Downers Grove, Illinois) and Dr. Jon Seigel (a neurobiologist and associate professor at Northwestern University).\n\n# What happens to the vibrations in human ears after they get to the eardrum?\n\nAfter sounds cause the eardrums to vibrate, they pass those vibrations along a series of bones in the inner ear. This transmits the vibrations into the fluid of the cochlea, where the sound wave travels along the basilar membrane (the darker blue line in the diagram to the right) which allows people to detect the variety of pitch in the sounds they hear. You can view an animation showing how sound is transferred through the parts of the ear here: https://www.youtube.com/watch?v=T8lKKlnnC6M\n\n# How do people hear different pitches and volumes of sound?\n\nWhen the vibrations enter the cochlea, different pitches will vibrate different areas of the cochlea more. Basically, the basilar membrane (represented above as the darker blue coil in the cochlea) has different areas that react more strongly to each pitch. When a sound of a certain pitch goes into the cochlea, the corresponding area of the basilar membrane vibrates more strongly. You can see an animation of what this looks like here: https://www.youtube.com/watch?v=fuEswszwFRg&t=2s\n\nEvery different pitch that vibrates the basilar membrane also causes some of the hair cells in a particular area to vibrate, and this is the final step of the process. Different hair cells vibrate in response to different pitches of sounds. When those hair cells vibrate, they send an electrical impulse to the brain, and finally that sound can be heard. To see a hair cell up close, watch this video: https://youtu.be/xf2MRsBYAvE\n\n# Why do people lose their hearing as they get older?\n\nThis is not actually the case for all people as they get older. Hearing loss due to aging (presbycusis) affects only 30% of people over the age of 65. The loss of ability to hear sounds of a higher pitch can be related to the structure of the cochlea. Higher-pitch sounds are detected by the hair cells at the base of the cochlea (where all sounds first enter the cochlea). So as a result of being the first to receive those vibrations, these hair cells take the biggest beating over time and eventually wear out.\n\n# So how does hearing loss work?\n\nAs you can now understand, hearing is a very complex mechanism. In order for humans to detect sound, the vibrations need to be transmitted many times: from the eardrum, to the bones of the inner ear, to the fluid of the cochlea, to the part of the basilar membrane that detects that pitch, and finally to the hair cells, which send the electric signals to the brain. You can imagine this like a line of dominoes. –If any of those mechanisms is broken or has a defect, then hearing will be impaired. This can be especially true for the hair cells because of their structure. These hair cells have tiny detectors, called stereocilia, that respond to vibrations. Exposure to sounds that are too loud or too high pitch can damage the stereocilia, causing the hair cells to stop working. This can mean temporary damage (causing ringing in our ears) or permanent damage leading to hearing loss. To see stereocilia that have been permanently damaged from exposure to sound, visit http://www.dangerousdecibels.org/virtualexhibit/2howdowehear.html.", "glossary": "otolaryngologist = a doctor who treats problems of the ear, nose, and throat | otorrinolaringólogo\nneurobiologist = a scientist who studies the brain and nerves | neurobiólogo\nsummarized = told the main points in a short way | resumido\ncompiled = collected and put together | recopilado\neardrum = a thin layer of skin inside the ear that vibrates when sound hits it | tímpano\nvibrate = to move back and forth very quickly | vibrar\nvibration = a quick back-and-forth movement | vibración\nseries = a group of things that come one after another | serie\ninner ear = the deepest part of the ear, where the cochlea is | oído interno\ntransmit = to send or pass something from one place to another | transmitir\ntransmitted = sent or passed from one place to another | transmitido\nfluid = a liquid; something that flows | fluido, líquido\ncochlea = a snail-shaped tube in the ear, filled with fluid, that helps you hear | cóclea\nbasilar membrane = a thin strip inside the cochlea; different spots on it vibrate for different pitches | membrana basilar\nmembrane = a thin, flexible layer | membrana\ndetect = to notice or sense something | detectar\ndetector = a tiny part that senses something | detector\nvariety = many different kinds | variedad\npitch = how high or low a sound is | tono\nvolume = how loud or soft a sound is | volumen\nanimation = moving pictures, like a cartoon, that show how something works | animación\ntransferred = moved from one place to another | transferido\nbasically = in simple words | básicamente\nrepresented = shown by a picture or symbol | representado\ncoil = a shape that winds around and around, like a spiral | espiral\nreact = to respond to something | reaccionar\ncorresponding = matching; connected to | correspondiente\nparticular = one specific | particular\nhair cells = tiny cells in the cochlea with hair-like tips that vibrate and send signals to the brain | células ciliadas\nprocess = a set of steps that happen in order | proceso\nresponse = a reaction to something | respuesta\nelectrical impulse = a quick electric signal sent along nerves to the brain | impulso eléctrico\nimpulse = a quick signal | impulso\npresbycusis = hearing loss caused by getting older | presbiacusia\naging = getting older | envejecimiento\naffects = changes or has an effect on | afecta\nability = the power to do something | capacidad\nstructure = the parts of something and how they are put together | estructura\nbase = the bottom or starting part | base\nbeating = here, wear and damage over time | desgaste\neventually = after some time; in the end | finalmente\ncomplex = having many connected parts | complejo\nmechanism = parts that work together to do a job | mecanismo\ndominoes = game pieces in a line; when one falls, it knocks over the next | dominós\ndefect = a flaw or problem | defecto\nimpaired = weakened; not working as well as it should | afectado\nstereocilia = tiny hair-like detectors on top of hair cells that respond to vibrations | estereocilios\nexposure = being around something, like loud sound | exposición\ndamage = harm | daño\ntemporary = lasting a short time | temporal\npermanent = lasting forever | permanente\npermanently = forever | permanentemente", "guiding": "P1: After the eardrum vibrates, where do the vibrations go next? Name the parts in order. >> series of bones\nP1: What does the basilar membrane allow people to detect? >> variety of pitch\nP2: What happens inside the cochlea when sounds with different pitches enter it? >> different pitches will vibrate different areas\nP2: When a sound of a certain pitch goes in, which part of the basilar membrane vibrates more strongly? >> corresponding area\nP3: What does the text call \"the final step of the process\"? >> final step\nP3: What do vibrating hair cells send to the brain? What happens after that? >> electrical impulse\nP4: Does everyone lose their hearing as they get older? What number in the text proves it? >> 30%\nP4: Why do the hair cells at the base of the cochlea wear out first? >> first to receive\nP5: The author compares hearing to a line of dominoes. List the steps a sound takes, in order. >> from the eardrum\nP5: What are stereocilia, and what can damage them? >> too loud or too high\nP5: What is the difference between temporary and permanent damage? >> temporary damage", "r3q": "What is happening inside the human ear that allows it to detect different sounds? >> series of bones; transmits the vibrations into the fluid; different pitches will vibrate different areas; corresponding area of the basilar membrane; different hair cells vibrate\nWhat else is happening in the human body that allows it to hear sounds? >> electrical impulse to the brain; electric signals to the brain", "r3dir": "Every sentence has a number. Tap a question, then tap the sentences that help answer it. Use the sentence numbers in your answers.", "fig": true, "mins": "10, 15, 15, 5", "title_es": "Tres lecturas: Cómo escuchamos", "rtitle_es": "Información de los expertos", "text_es": "> La información resumida de estas preguntas de entrevista se recopiló con la ayuda del Dr. Keith Lertsburapa (otorrinolaringólogo de Amita Health en Downers Grove, Illinois) y del Dr. Jon Seigel (neurobiólogo y profesor asociado de la Universidad Northwestern).\n\n# ¿Qué pasa con las vibraciones en el oído humano después de que llegan al tímpano?\n\nDespués de que los sonidos hacen vibrar los tímpanos, estos pasan esas vibraciones a lo largo de una serie de huesos en el oído interno. Esto transmite las vibraciones al líquido de la cóclea, donde la onda sonora viaja a lo largo de la membrana basilar (la línea azul más oscura en el diagrama), lo que permite a las personas detectar la variedad de tonos en los sonidos que escuchan. Puedes ver una animación que muestra cómo se transfiere el sonido a través de las partes del oído aquí: https://www.youtube.com/watch?v=T8lKKlnnC6M\n\n# ¿Cómo escuchan las personas diferentes tonos y volúmenes de sonido?\n\nCuando las vibraciones entran en la cóclea, los diferentes tonos hacen vibrar más diferentes áreas de la cóclea. Básicamente, la membrana basilar (representada arriba como la espiral azul más oscura en la cóclea) tiene diferentes áreas que reaccionan con más fuerza a cada tono. Cuando un sonido de cierto tono entra en la cóclea, el área correspondiente de la membrana basilar vibra con más fuerza. Puedes ver una animación de cómo se ve esto aquí: https://www.youtube.com/watch?v=fuEswszwFRg&t=2s\n\nCada tono diferente que hace vibrar la membrana basilar también hace que vibren algunas de las células ciliadas en un área particular, y este es el paso final del proceso. Diferentes células ciliadas vibran en respuesta a diferentes tonos de sonido. Cuando esas células ciliadas vibran, envían un impulso eléctrico al cerebro, y finalmente ese sonido se puede escuchar. Para ver una célula ciliada de cerca, mira este video: https://youtu.be/xf2MRsBYAvE\n\n# ¿Por qué las personas pierden la audición al envejecer?\n\nEn realidad, esto no les pasa a todas las personas al envejecer. La pérdida de audición por la edad (presbiacusia) afecta solo al 30% de las personas mayores de 65 años. La pérdida de la capacidad de escuchar sonidos de tono más agudo puede estar relacionada con la estructura de la cóclea. Los sonidos de tono más agudo son detectados por las células ciliadas en la base de la cóclea (donde todos los sonidos entran primero a la cóclea). Por eso, como son las primeras en recibir esas vibraciones, estas células ciliadas reciben el mayor desgaste con el tiempo y finalmente se desgastan.\n\n# Entonces, ¿cómo funciona la pérdida de audición?\n\nComo ahora puedes entender, la audición es un mecanismo muy complejo. Para que los humanos detecten el sonido, las vibraciones deben transmitirse muchas veces: del tímpano a los huesos del oído interno, al líquido de la cóclea, a la parte de la membrana basilar que detecta ese tono y, finalmente, a las células ciliadas, que envían las señales eléctricas al cerebro. Puedes imaginarlo como una fila de fichas de dominó. Si alguno de esos mecanismos está roto o tiene un defecto, la audición se verá afectada. Esto puede ser especialmente cierto para las células ciliadas debido a su estructura. Estas células ciliadas tienen pequeños detectores, llamados estereocilios, que responden a las vibraciones. La exposición a sonidos demasiado fuertes o de tono demasiado agudo puede dañar los estereocilios y hacer que las células ciliadas dejen de funcionar. Esto puede causar un daño temporal (que provoca un zumbido en los oídos) o un daño permanente que lleva a la pérdida de audición. Para ver estereocilios que han sido dañados permanentemente por la exposición al sonido, visita http://www.dangerousdecibels.org/virtualexhibit/2howdowehear.html.", "glossary_es": "otorrinolaringólogo = médico que trata problemas del oído, la nariz y la garganta | otolaryngologist\nneurobiólogo = científico que estudia el cerebro y los nervios | neurobiologist\nresumida = contada en pocas palabras, solo lo importante | summarized\nrecopiló = juntó y organizó | compiled\ntímpano = capa delgada de piel dentro del oído que vibra cuando el sonido la golpea | eardrum\nvibrar = moverse de un lado a otro muy rápido | vibrate\nvibra = se mueve de un lado a otro muy rápido | vibrates\nvibran = se mueven de un lado a otro muy rápido | vibrate\nvibren = que se muevan de un lado a otro muy rápido | vibrate\nvibraciones = movimientos rápidos de un lado a otro | vibrations\nvibración = movimiento rápido de un lado a otro | vibration\nserie = grupo de cosas que vienen una después de otra | series\nhueso = parte dura del esqueleto | bone\noído = el órgano que usamos para escuchar | ear\noído interno = la parte más profunda del oído, donde está la cóclea | inner ear\ntransmite = manda o pasa algo de un lugar a otro | transmits\ntransmitirse = pasarse de un lugar a otro | be transmitted\nlíquido = algo que fluye, como el agua | fluid\ncóclea = tubo en forma de caracol, lleno de líquido, que te ayuda a escuchar | cochlea\nonda sonora = la forma en que viaja el sonido, como una ola | sound wave\nmembrana basilar = tira delgada dentro de la cóclea; distintas partes vibran con distintos tonos | basilar membrane\nmembrana = capa delgada y flexible | membrane\ndetectar = notar o sentir algo | detect\ndetecta = nota o siente algo | detects\ndetecten = que noten o sientan algo | detect\ndetectado = notado o sentido | detected\ndetector = parte pequeña que siente algo | detector\nvariedad = muchos tipos diferentes | variety\ntono = qué tan agudo (alto) o grave (bajo) es un sonido | pitch\nagudo = alto, como un silbido | high-pitched\nvolúmenes = qué tan fuerte o suave es un sonido | volumes\nanimación = dibujos en movimiento que muestran cómo funciona algo | animation\ntransfiere = pasa de un lugar a otro | is transferred\nrepresentada = mostrada con un dibujo o símbolo | represented\nespiral = forma que da vueltas y vueltas | coil\nreaccionan = responden a algo | react\ncorrespondiente = que coincide o va con otra cosa | corresponding\ncélulas ciliadas = células pequeñas en la cóclea con puntas como pelitos que vibran y mandan señales al cerebro | hair cells\nparticular = uno en específico | particular\nproceso = pasos que pasan en orden | process\nrespuesta = reacción a algo | response\nimpulso eléctrico = señal eléctrica rápida que viaja por los nervios al cerebro | electrical impulse\nimpulso = señal rápida | impulse\ncerebro = órgano en la cabeza que controla el cuerpo | brain\npresbiacusia = pérdida de audición por envejecer | presbycusis\nenvejecer = hacerse mayor | aging\nafecta = cambia o tiene un efecto en algo | affects\ncapacidad = poder hacer algo | ability\nestructura = las partes de algo y cómo están organizadas | structure\nbase = la parte de abajo o del comienzo | base\ndesgaste = daño poco a poco por el uso | wear\ndesgastan = se dañan poco a poco por el uso | wear out\nmecanismo = partes que trabajan juntas para hacer un trabajo | mechanism\ndominó = fichas en fila; cuando una cae, tumba a la siguiente | dominoes\ndefecto = falla o problema | defect\nafectada = dañada; no funciona tan bien como debería | impaired\nestereocilios = detectores pequeños, como pelitos, encima de las células ciliadas | stereocilia\nexposición = estar cerca de algo, como un sonido fuerte | exposure\ndañar = hacer daño | damage\ndañado = que recibió daño | damaged\ndaño = algo que lastima o rompe | damage\ntemporal = que dura poco tiempo | temporary\npermanente = que dura para siempre | permanent\npermanentemente = para siempre | permanently\nzumbido = sonido como de abeja en los oídos | ringing\nseñales eléctricas = mensajes eléctricos que viajan al cerebro | electric signals", "guiding_es": "P1: Después de que el tímpano vibra, ¿a dónde van las vibraciones? Nombra las partes en orden.\nP1: ¿Qué permite detectar la membrana basilar?\nP2: ¿Qué pasa dentro de la cóclea cuando entran sonidos con diferentes tonos?\nP2: Cuando entra un sonido de cierto tono, ¿qué parte de la membrana basilar vibra con más fuerza?\nP3: ¿Qué llama el texto \"el paso final del proceso\"?\nP3: ¿Qué envían al cerebro las células ciliadas cuando vibran? ¿Qué pasa después?\nP4: ¿Todas las personas pierden la audición al envejecer? ¿Qué número del texto lo demuestra?\nP4: ¿Por qué se desgastan primero las células ciliadas en la base de la cóclea?\nP5: El autor compara la audición con una fila de fichas de dominó. Escribe en orden los pasos del sonido.\nP5: ¿Qué son los estereocilios y qué los puede dañar?\nP5: ¿Cuál es la diferencia entre un daño temporal y un daño permanente?", "r3q_es": "¿Qué pasa dentro del oído humano que le permite detectar diferentes sonidos?\n¿Qué más pasa en el cuerpo humano que le permite escuchar sonidos?", "r3dir_es": "Cada oración tiene un número. Toca una pregunta y luego toca las oraciones que ayudan a responderla. Usa los números de las oraciones en tus respuestas."}</script>
+<script data-own>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TPL=document.documentElement.cloneNode(true);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const hash=s=>{let h=7;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return(h>>>0).toString(36)};
+const STOP_EN=new Set('a an the and or but of to in on at by for with as is are was were be been it its this that these those from into than then so if they them their there what which who how why when you your we our us can will not all some each also very more most such only other do does did has have had any one two after before over up out about'.split(' '));
+const STOP_ES=new Set('el la los las lo un una unos unas y e o u de del al a en con por para que se su sus es son como más muy este esta estos estas ese esa esos esas le les no si ya también cada hay ha han fue ser está están esto le nos mi tu'.split(' '));
+let cfg=JSON.parse($('#cfg').textContent),MEN,MES,ALIGN=false,M,G,GEN_,GES,GQ,R3,AI,st,KEY,mode=1,activeQ=0,SAMPLE=null,ARTI=null,DL=null;
+let lang=store.get('3reads:lang')||'en';if(!['en','es','both'].includes(lang))lang='en';
+const UI=()=>lang==='es'?'es':'en';
+const RL=()=>M&&M===MES?'es':'en';
+const isStop=w=>(RL()==='es'?STOP_ES:STOP_EN).has(w);
+
+/* ---------- words for the page, in English and Spanish ---------- */
+const I={
+en:{sub:'Read the same text three times. Each read has one job. Use the audio bar at the bottom to listen while you read along.',play:'▶ Read aloud',pause:'❚❚ Pause',keep:'▶ Keep reading',restart:'Start over',speed:'Speed',rates:['Slow','Slower','Normal','Faster'],voice:'Voice',spot0:'Press Read aloud. Each word lights up as it is read.',done:'Done! You finished this read.',noTTS:'Read aloud is not available in this browser. Try Chrome or Safari, or read on your own.',help:'? Help',
+ tabs:[['Read 1','Circle new words'],['Read 2','Highlight main ideas'],['Read 3','Box the evidence'],['My work','Copy and turn in']],
+ c1a:'Listen to (or read) the whole text',c1b:"Circle at least 3 words you don't know",c1c:'Write each circled word in your own words',c2a:'Listen to (or read) the text again',c2b:'Highlight a main idea in every paragraph',c2c:(a,b)=>`Answer the Stop and think questions (${a} of ${b})`,c3a:'Listen to (or read) the text one last time',c3b:'Box evidence for every question',c3c:'Answer every question',
+ banner:'Read 3 questions · after your third read you should be able to answer these',src:'Source note',listen:'▶ Listen from here',watch:'Watch the video',openlink:'Open the link',stop:'Stop and think',sumup:n=>`Sum up P${n} in 10 words or less.`,showme:'Show me where',figcap:'A simplified path of a sound. The cochlea is drawn uncoiled; the darker blue line is the basilar membrane.',
+ self:'I read it on my own, without audio',r1h:'Read 1 · Circle new words',r1p:"Listen and read along. Tap any word to see what it means. If you don't know it, circle it. Then write each circled word's meaning in your own words.",wbank:'My word bank',helper:'Helper: ',noHelper:'No helper definition yet. Use clues in the sentence.',askClaude:'Ask Claude',own:'In my own words',noCirc:'No circled words yet. Tap a word in the reading.',hear:'Hear it',
+ r2h:'Read 2 · Highlight main ideas',r2p:'Tap a sentence to highlight it. Highlight the most important idea in each paragraph. Answer the Stop and think questions under each paragraph. Stuck? Tap Show me where, then reread that sentence.',mainIdeas:'Main ideas I highlighted',noHl:'Nothing highlighted yet.',
+ r3h:'Read 3 · Box the evidence',r3p:'Pick a question, then tap each sentence in the reading that helps answer it. Tap a boxed sentence again to remove the box.',boxing:n=>`Boxing for Q${n}`,myEv:'My evidence',noBox:'No boxed sentences yet.',needHint:'Need a hint?',myAns:'My answer',starter:'Sentence starter: ',useStarter:'Use this starter',ansPh:'Sentences ___ and ___ help answer this. They show that ___.',sent:'Sentence',hintIn:ps=>`Try looking in ${ps}. Box any sentence you think helps, and be ready to explain why.`,hintNone:'Reread each paragraph and ask: does this sentence help answer the question? If yes, box it.',
+ either:'You can write in English, Spanish, or both. / Puedes escribir en inglés, en español o en los dos.',
+ r4h:'Save my work to Google Docs',name:'Name',period:'Period',st1:'Tap <b>Copy for Google Docs</b>.',st2:'Open a new Google Doc (go to <b>docs.new</b>) or the doc from Google Classroom.',st3:'Paste. Your circles, highlights and boxes come with it.',copy:'Copy for Google Docs',dl:'Download Word file',dlNote:'Word file: upload it to Google Classroom or Drive. It opens in Google Docs.',preview:'Preview',erase:'Erase my work',eraseArm:'Tap again to erase everything',
+ copied:'Copied! Now paste it into your Google Doc.',copiedPlain:'Copied as plain text (no colors). Paste it into your Google Doc.',selected:'Your work is selected. Use your device’s Copy command, then paste into Google Docs.',making:'Making your file…',saved:'Saved! Upload it to Google Classroom or Drive to open it in Google Docs.',canceled:'Download canceled.',noDl:'Could not download here. Use Copy for Google Docs instead.',
+ common:'A common word. Reread the whole sentence to check the meaning.',notList:s=>`Not in this reading's word list. Use clues in the sentence${s?', or ask Claude.':' or a dictionary.'}`,askHere:'Ask Claude what it means here',circleIt:"Circle it: I don't know this word",unCircle:'Remove the circle',other:'Español: ',esDef:'En español: ',thinking:'Thinking…',busy:'Busy. Try again in a minute.',noAns:'No answer. Use sentence clues.',listenEs:'▶ Escuchar en español',
+ xReading:'Reading: ',xName:'Name: ',xPeriod:'     Period: ',xQs:'Questions I can answer after the third read',xMarked:'My marked-up reading',xKey:'Key: ',xCirc:'circled word',xMain:'main idea',xEv:'evidence',xSrc:'Source: ',xR1:'Read 1: Words I circled',xNotYet:'(not written yet)',xNone:'(none)',xR2:'Read 2: Main ideas and Stop and think',xMainIdea:'Main idea: ',xNoAns:'(no answer yet)',xSum:'Sum up: ',xR3:'Read 3: Answering the questions',xMyEv:'My evidence:',xNoBox:'(none boxed yet)',xMyAns:'My answer: ',
+ scH:'Switching devices?',scP:'Your work saves on this device only. To keep working somewhere else, copy your save code, then on the new device open this page, go to My work, paste the code, and tap Load my work. Your code is also at the bottom of what you paste into Google Docs.',scCopy:'Copy my save code',scCopied:'Save code copied! Paste it somewhere safe, like your Google Doc or an email to yourself.',scSel:'Your code is selected. Use your device’s Copy command.',scLoadL:'Paste a save code',scLoad:'Load my work',scArm:'Tap again: this replaces the work on this device',scOk:'Your work is back!',scBad:'That code didn’t work. Make sure you copied the whole thing.',scOther:'That code is for a different reading.',xCode:'Save code',xCodeNote:'To keep working on another device: open the Three Reads page, go to My work, paste this code, and tap Load my work.',
+ tmin:n=>`about ${n} min`,ttot:n=>`About ${n} minutes total.`,tlisten:n=>`Listening takes about ${n} min.`,
+ tour:'tour',next:'Next',back:'Back',skip:'Skip',startR1:'Start Read 1',gotIt:"Got it, let's go",of:(a,b)=>`${a} of ${b}`,helpH:'Help',watchTour:'Watch a tour again',search:'Search questions',searchPh:'Try: audio, circle, save, Spanish',noMatch:'No matches. Ask your teacher!'},
+es:{sub:'Lee el mismo texto tres veces. Cada lectura tiene un trabajo. Usa la barra de audio de abajo para escuchar mientras lees.',play:'▶ Leer en voz alta',pause:'❚❚ Pausa',keep:'▶ Seguir leyendo',restart:'Empezar de nuevo',speed:'Velocidad',rates:['Lento','Más lento','Normal','Más rápido'],voice:'Voz',spot0:'Presiona Leer en voz alta. Cada palabra se ilumina cuando se lee.',done:'¡Listo! Terminaste esta lectura.',noTTS:'La lectura en voz alta no funciona en este navegador. Prueba Chrome o Safari, o lee por tu cuenta.',help:'? Ayuda',
+ tabs:[['Lectura 1','Encierra palabras nuevas'],['Lectura 2','Resalta ideas principales'],['Lectura 3','Marca la evidencia'],['Mi trabajo','Copia y entrega']],
+ c1a:'Escucha (o lee) todo el texto',c1b:'Encierra al menos 3 palabras que no conoces',c1c:'Escribe con tus propias palabras qué significa cada una',c2a:'Escucha (o lee) el texto otra vez',c2b:'Resalta una idea principal en cada párrafo',c2c:(a,b)=>`Responde las preguntas de Para y piensa (${a} de ${b})`,c3a:'Escucha (o lee) el texto una última vez',c3b:'Marca evidencia para cada pregunta',c3c:'Responde cada pregunta',
+ banner:'Preguntas de la Lectura 3 · después de tu tercera lectura podrás responderlas',src:'Fuente',listen:'▶ Escuchar desde aquí',watch:'Ver el video',openlink:'Abrir el enlace',stop:'Para y piensa',sumup:n=>`Resume el P${n} en 10 palabras o menos.`,showme:'Muéstrame dónde',figcap:'El camino simplificado de un sonido. La cóclea está dibujada desenrollada; la línea azul más oscura es la membrana basilar.',
+ self:'Lo leí por mi cuenta, sin audio',r1h:'Lectura 1 · Encierra palabras nuevas',r1p:'Escucha y lee al mismo tiempo. Toca cualquier palabra para ver qué significa. Si no la conoces, enciérrala. Luego escribe con tus propias palabras qué significa cada palabra encerrada.',wbank:'Mi banco de palabras',helper:'Ayuda: ',noHelper:'Todavía no hay definición. Usa las pistas de la oración.',askClaude:'Preguntarle a Claude',own:'Con mis propias palabras',noCirc:'Todavía no hay palabras encerradas. Toca una palabra en la lectura.',hear:'Escuchar',
+ r2h:'Lectura 2 · Resalta las ideas principales',r2p:'Toca una oración para resaltarla. Resalta la idea más importante de cada párrafo. Responde las preguntas de Para y piensa debajo de cada párrafo. ¿Atorado? Toca Muéstrame dónde y vuelve a leer esa oración.',mainIdeas:'Ideas principales que resalté',noHl:'Todavía no hay nada resaltado.',
+ r3h:'Lectura 3 · Marca la evidencia',r3p:'Escoge una pregunta y luego toca cada oración de la lectura que ayuda a responderla. Toca otra vez una oración marcada para quitar el recuadro.',boxing:n=>`Marcando para P${n}`,myEv:'Mi evidencia',noBox:'Todavía no hay oraciones marcadas.',needHint:'¿Necesitas una pista?',myAns:'Mi respuesta',starter:'Para empezar: ',useStarter:'Usar este inicio',ansPh:'Las oraciones ___ y ___ ayudan a responder esto. Muestran que ___.',sent:'Oración',hintIn:ps=>`Busca en ${ps}. Marca cualquier oración que creas que ayuda y prepárate para explicar por qué.`,hintNone:'Vuelve a leer cada párrafo y pregúntate: ¿esta oración ayuda a responder la pregunta? Si sí, márcala.',
+ either:'Puedes escribir en español, en inglés o en los dos. / You can write in Spanish, English, or both.',
+ r4h:'Guardar mi trabajo en Google Docs',name:'Nombre',period:'Periodo',st1:'Toca <b>Copiar para Google Docs</b>.',st2:'Abre un Google Doc nuevo (ve a <b>docs.new</b>) o el documento de Google Classroom.',st3:'Pega. Tus círculos, resaltados y recuadros se copian también.',copy:'Copiar para Google Docs',dl:'Descargar archivo de Word',dlNote:'Archivo de Word: súbelo a Google Classroom o a Drive. Se abre en Google Docs.',preview:'Vista previa',erase:'Borrar mi trabajo',eraseArm:'Toca otra vez para borrar todo',
+ copied:'¡Copiado! Ahora pégalo en tu Google Doc.',copiedPlain:'Copiado como texto sin colores. Pégalo en tu Google Doc.',selected:'Tu trabajo está seleccionado. Usa el comando Copiar de tu dispositivo y pégalo en Google Docs.',making:'Haciendo tu archivo…',saved:'¡Guardado! Súbelo a Google Classroom o a Drive para abrirlo en Google Docs.',canceled:'Descarga cancelada.',noDl:'No se pudo descargar aquí. Usa Copiar para Google Docs.',
+ common:'Es una palabra común. Vuelve a leer toda la oración para entender el significado.',notList:s=>`No está en la lista de palabras de esta lectura. Usa las pistas de la oración${s?' o pregúntale a Claude.':' o un diccionario.'}`,askHere:'Preguntarle a Claude qué significa aquí',circleIt:'Enciérrala: no conozco esta palabra',unCircle:'Quitar el círculo',other:'Inglés: ',esDef:'En español: ',thinking:'Pensando…',busy:'Ocupado. Intenta en un minuto.',noAns:'Sin respuesta. Usa las pistas de la oración.',listenEs:'▶ Escuchar en español',
+ xReading:'Lectura: ',xName:'Nombre: ',xPeriod:'     Periodo: ',xQs:'Preguntas que puedo responder después de la tercera lectura',xMarked:'Mi lectura marcada',xKey:'Clave: ',xCirc:'palabra encerrada',xMain:'idea principal',xEv:'evidencia',xSrc:'Fuente: ',xR1:'Lectura 1: Palabras que encerré',xNotYet:'(todavía no escrito)',xNone:'(ninguna)',xR2:'Lectura 2: Ideas principales y Para y piensa',xMainIdea:'Idea principal: ',xNoAns:'(todavía sin respuesta)',xSum:'Resumen: ',xR3:'Lectura 3: Respuestas a las preguntas',xMyEv:'Mi evidencia:',xNoBox:'(nada marcado todavía)',xMyAns:'Mi respuesta: ',
+ scH:'¿Cambias de dispositivo?',scP:'Tu trabajo se guarda solo en este dispositivo. Para seguir en otro lugar, copia tu código, abre esta página en el otro dispositivo, ve a Mi trabajo, pega el código y toca Cargar mi trabajo. Tu código también aparece al final de lo que pegas en Google Docs.',scCopy:'Copiar mi código',scCopied:'¡Código copiado! Pégalo en un lugar seguro, como tu Google Doc o un correo para ti.',scSel:'Tu código está seleccionado. Usa el comando Copiar de tu dispositivo.',scLoadL:'Pega un código para guardar',scLoad:'Cargar mi trabajo',scArm:'Toca otra vez: esto reemplaza el trabajo en este dispositivo',scOk:'¡Tu trabajo regresó!',scBad:'Ese código no funcionó. Revisa que copiaste todo.',scOther:'Ese código es de otra lectura.',xCode:'Código para guardar',xCodeNote:'Para seguir en otro dispositivo: abre la página de Tres lecturas, ve a Mi trabajo, pega este código y toca Cargar mi trabajo.',
+ tmin:n=>`unos ${n} min`,ttot:n=>`Unos ${n} minutos en total.`,tlisten:n=>`Escuchar toma unos ${n} min.`,
+ tour:'recorrido',next:'Siguiente',back:'Atrás',skip:'Saltar',startR1:'Empezar la Lectura 1',gotIt:'¡Entendido, vamos!',of:(a,b)=>`${a} de ${b}`,helpH:'Ayuda',watchTour:'Ver un recorrido otra vez',search:'Buscar preguntas',searchPh:'Prueba: audio, encerrar, guardar, inglés',noMatch:'No hay resultados. ¡Pregúntale a tu maestra!'}};
+const tr=(k,...a)=>{const v=I[UI()][k]??I.en[k];return typeof v==='function'?v(...a):v};
+const qtxt=(en,es)=>lang==='en'||!es?esc(en):lang==='es'?esc(es):`${esc(en)}<span class="qes" lang="es">${esc(es)}</span>`;
+const qplain=(en,es)=>lang==='en'||!es?en:lang==='es'?es:`${en} / ${es}`;
+const GEN=[{q:'What is this paragraph mostly about? Highlight the sentence that says it best.',qes:'¿De qué trata principalmente este párrafo? Resalta la oración que mejor lo dice.',ev:-1},{q:'What is one important detail the author gives? Copy a few words from the text.',qes:'¿Cuál es un detalle importante que da el autor? Copia algunas palabras del texto.',ev:-1}];
+
+/* ---------- reading parser ---------- */
+function parse(c){
+  const P=[],S=[],W=[];let pn=0;
+  const blocks=(c.text||'').replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.trim()).filter(Boolean);
+  for(const b of blocks){
+    if(/^#\s/.test(b)){P.push({t:'h',text:b.replace(/^#\s*/,'')});continue}
+    const note=/^>\s/.test(b),p={t:note?'note':'p',n:note?0:++pn,s:[]};P.push(p);
+    const toks=b.replace(/^>\s*/,'').split(/\s+/).filter(Boolean);let cur=null;
+    toks.forEach((tk,k)=>{
+      if(!cur){cur={i:S.length,p:P.length-1,num:note?0:S.filter(x=>x.num).length+1,toks:[],w:[],say:''};S.push(cur);p.s.push(cur.i)}
+      if(/^https?:\/\//i.test(tk))cur.toks.push({url:tk.replace(/[.,;)]+$/,'')});
+      else{
+        const pre=tk.match(/^[^\p{L}\p{N}]*/u)[0],rest=tk.slice(pre.length),post=rest.match(/[^\p{L}\p{N}%]*$/u)[0],core=rest.slice(0,rest.length-post.length);
+        if(!core)cur.toks.push({txt:tk});
+        else{const w={i:W.length,s:cur.i,core,start:cur.say.length+pre.length};W.push(w);cur.w.push(w.i);cur.toks.push({pre,w:w.i,post})}
+        cur.say+=tk+' ';
+      }
+      const nx=toks[k+1];
+      if(nx&&/[.!?]["')\]]*$/.test(tk)&&!/^https?:/i.test(tk)&&!/^(Dr|Mr|Ms|Mrs|Sr|Sra|St|vs|e\.g|i\.e)\.$/i.test(tk)&&/^[–—"'(\[¿¡\p{Lu}0-9]/u.test(nx))cur=null;
+    });
+  }
+  return{P,S,W};
+}
+const plainSent=(m,s)=>s.toks.filter(t=>!t.url).map(t=>t.txt!=null?t.txt:t.pre+m.W[t.w].core+t.post).join(' ');
+const findSent=(ph,pn)=>{ph=(ph||'').trim().toLowerCase();if(!ph)return -1;const s=MEN.S.find(s=>(pn==null||MEN.P[s.p].n===pn)&&s.say.toLowerCase().includes(ph));return s?s.i:-1};
+function parseGloss(t){const g={};for(const ln of(t||'').split('\n')){const m=ln.match(/^\s*([^=]+?)\s*=\s*(.+)$/);if(!m)continue;const[d,es]=m[2].split('|').map(x=>x.trim());g[m[1].toLowerCase()]={d,es:es||''}}return g}
+function parseGQ(t,tes){const o={},oes={},rd=(txt,cb)=>{for(const ln of(txt||'').split('\n')){const m=ln.match(/^\s*P(\d+)\s*[:.)-]\s*(.+)$/i);if(m)cb(+m[1],m[2])}};
+  rd(tes,(n,x)=>(oes[n]=oes[n]||[]).push(x.split('>>')[0].trim()));
+  rd(t,(n,x)=>{const[q,ph]=x.split('>>').map(s=>s.trim());o[n]=o[n]||[];o[n].push({q,qes:(oes[n]||[])[o[n].length]||'',ev:findSent(ph,n)})});return o}
+function parseR3(t,tes){const es=(tes||'').split('\n').map(l=>l.trim()).filter(Boolean);
+  return(t||'').split('\n').map(l=>l.trim()).filter(Boolean).map((l,i)=>{const[main,fr]=l.split('||'),[q,ks]=main.split('>>');return{q:q.trim(),qes:(es[i]||'').split('>>')[0].split('||')[0].trim(),frame:(fr||'').trim(),keys:(ks||'').split(';').map(k=>findSent(k,null)).filter(i=>i>=0)}})}
+const variants=x=>[x,x.replace(/'s$/,''),x.replace(/s$/,''),x.replace(/es$/,''),x.replace(/ies$/,'y'),x.replace(/ed$/,''),x.replace(/ed$/,'e'),x.replace(/d$/,''),x.replace(/ing$/,''),x.replace(/ing$/,'e'),x.replace(/ly$/,'')];
+const aik=v=>(RL()==='es'?'es:':'')+v;
+function lookup(wi){
+  const w=M.W[wi],lc=w.core.toLowerCase(),nx=M.W[wi+1],pv=M.W[wi-1],ph=[];
+  if(pv&&pv.s===w.s)for(const v of variants(lc))ph.push(pv.core.toLowerCase()+' '+v);
+  if(nx&&nx.s===w.s)for(const v of variants(nx.core.toLowerCase()))ph.push(lc+' '+v);
+  for(const v of[...ph,...variants(lc)]){const e=G[v]||AI[aik(v)];if(e)return{term:v,...e}}
+  return null;
+}
+const esDefOf=L=>{if(!L||!L.es)return null;const k=L.es.split(',')[0].trim().toLowerCase();return GES[k]||null};
+const termOf=wi=>{const L=lookup(wi);return L?L.term:M.W[wi].core.toLowerCase()};
+const ck=wi=>(RL()==='es'?'e':'')+wi;
+
+function load(){
+  MEN=parse(cfg);MES=cfg.text_es?parse({text:cfg.text_es}):null;
+  ALIGN=!!MES&&MES.P.length===MEN.P.length&&MEN.P.every((p,i)=>MES.P[i].t===p.t&&(p.t==='h'||MES.P[i].s.length===p.s.length));
+  GEN_=parseGloss(cfg.glossary);GES=parseGloss(cfg.glossary_es);GQ=parseGQ(cfg.guiding,cfg.guiding_es);R3=parseR3(cfg.r3q,cfg.r3q_es);AI=store.get('3reads:ai')||{};
+  KEY='3reads:'+hash(cfg.text+cfg.r3q);st=Object.assign({circ:{},hl:{},box:{},ans:{},heard:{}},store.get(KEY)||{});
+  activeQ=0;applyLang();refreshCode();
+}
+function applyLang(){
+  M=(lang==='es'&&ALIGN)?MES:MEN;G=RL()==='es'?GES:GEN_;
+  document.documentElement.lang=UI();
+  const ttl=lang==='es'&&cfg.title_es?cfg.title_es:cfg.title;$('#ttl').textContent=ttl;document.title=ttl;
+  $('#sub').textContent=tr('sub')+' '+tr('ttot',MINS().reduce((a,b)=>a+b,0));$('#restart').textContent=tr('restart');$('#lsp').textContent=tr('speed');$('#lvo').textContent=tr('voice');$('#helpBtn').textContent=tr('help');
+  $$('#rate option').forEach((o,i)=>o.textContent=tr('rates')[i]);
+  $$('#langsw button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===lang)));
+  $('#langsw').hidden=!cfg.text_es&&!cfg.r3q_es&&!cfg.guiding_es;
+  if(synth){fillVoices();if(!playing){$('#play').textContent=tr('play');$('#spot').textContent=tr('spot0')}}
+  renderReading();renderTabs();renderSide();
+}
+function setLang(l){if(l===lang)return;if(playing)stopPlay();cur=0;hidePop();lang=l;store.set('3reads:lang',l);applyLang()}
+let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{store.set(KEY,st);refreshCode()},300)};
+/* ---------- save codes: move work between devices ---------- */
+const b64u={enc:u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
+ dec:s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}};
+const pipe=async(u8,T)=>new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(T)).arrayBuffer());
+async function makeCode(){const raw=new TextEncoder().encode(JSON.stringify({v:1,k:KEY,s:st}));
+  if(window.CompressionStream){try{return'TR1z.'+b64u.enc(await pipe(raw,new CompressionStream('deflate-raw')))}catch(_){}}
+  return'TR1p.'+b64u.enc(raw)}
+async function readCode(code){const m=code.replace(/\s+/g,'').match(/^TR1([zp])\.([\w-]+)$/);if(!m)throw new Error('bad');let u=b64u.dec(m[2]);if(m[1]==='z')u=await pipe(u,new DecompressionStream('deflate-raw'));return JSON.parse(new TextDecoder().decode(u))}
+let CODE='';
+function refreshCode(){return makeCode().then(c=>{CODE=c;const o=$('#scOut');if(o)o.value=c;const pv=$('#prev');if(pv)pv.innerHTML=toHTML(workModel())}).catch(()=>{})}
+const hasWork=()=>Object.keys(st.circ).length||Object.keys(st.hl).length||Object.keys(st.box).length||Object.values(st.ans).some(v=>v&&String(v).trim());
+const filled=k=>(st.ans[k]||'').trim().length>2;
+const paras=()=>M.P.filter(p=>p.t==='p');
+const gqList=p=>GQ[p.n]||GEN;
+function bank(){const re=RL()==='es'?/^e\d+$/:/^\d+$/,seen=new Map();Object.keys(st.circ).filter(k=>st.circ[k]&&re.test(k)).map(k=>+k.replace('e','')).sort((a,b)=>a-b).forEach(wi=>{const t=termOf(wi);if(!seen.has(t))seen.set(t,wi)});return[...seen]}
+function checks(){
+  const b=bank(),ps=paras(),gk=[];ps.forEach(p=>{gqList(p).forEach((q,k)=>gk.push(`gq-${p.n}-${k}`));gk.push(`gist-${p.n}`)});
+  const boxed=Object.values(st.box);
+  return{1:[[tr('c1a'),!!st.heard[1]],[tr('c1b'),b.length>=3],[tr('c1c'),b.length>0&&b.every(([t])=>filled('def-'+t))]],
+  2:[[tr('c2a'),!!st.heard[2]],[tr('c2b'),ps.every(p=>p.s.some(si=>st.hl[si]))],[tr('c2c',gk.filter(filled).length,gk.length),gk.every(filled)]],
+  3:[[tr('c3a'),!!st.heard[3]],[tr('c3b'),R3.every((r,i)=>boxed.includes(i))],[tr('c3c'),R3.every((r,i)=>filled('r3-'+i))]]};
+}
+function renderTabs(){const c=checks();$('#tabs').innerHTML=tr('tabs').map(([a,b],k)=>{const m=k+1,n=c[m]?` · ${c[m].filter(x=>x[1]).length}/3`:'';return`<button class="tab" role="tab" data-mode="${m}" aria-selected="${m===mode}"><b>${a}${n}</b><span>${b} · ${tr('tmin',MINS()[m-1])}</span></button>`}).join('')}
+const qc=i=>`--qc:var(--q${i%3+1})`;
+const MINS=()=>{const a=String(cfg.mins||'10,15,15,5').split(/[,\s]+/).map(Number);return[1,2,3,4].map((m,i)=>a[i]>0?a[i]:[10,15,15,5][i])};
+const listenMin=()=>Math.max(1,Math.round(M.S.reduce((n,s)=>n+s.w.length,0)/(150*rate()/0.9)));
+const timeHTML=m=>`<p class="time">${esc(tr('tmin',MINS()[m-1]).replace(/^./,c=>c.toUpperCase()))}${m<4?' · '+esc(tr('tlisten',listenMin())):''}</p>`;
+const pick=(en,es)=>lang==='es'&&es?es:en;
+const both=(en,es)=>lang==='both'&&es?`${esc(en)}<span class="qes" lang="es">${esc(es)}</span>`:esc(pick(en,es));
+function sentHTML(s){return`<span class="s" data-s="${s.i}">${s.num?`<sup class="sn" aria-label="${tr('sent')} ${s.num}">${s.num}</sup>`:''}`+s.toks.map(t=>t.url?`<a class="watch" href="${esc(t.url)}" target="_blank" rel="noopener">${/youtu/i.test(t.url)?tr('watch'):tr('openlink')} ↗</a>`:t.txt!=null?esc(t.txt):`${esc(t.pre)}<span class="w" data-w="${t.w}">${esc(M.W[t.w].core)}</span>${esc(t.post)}`).join(' ')+'</span>'}
+function gqHTML(p){
+  const qs=gqList(p).map((q,k)=>{const id=`gq-${p.n}-${k}`;return`<div class="q"><label for="${id}">${qtxt(q.q,q.qes)}</label><textarea id="${id}" data-k="${id}" rows="2">${esc(st.ans[id]||'')}</textarea>${q.ev>=0?`<button class="mini" data-ev="${q.ev}">${tr('showme')}</button>`:''}</div>`}).join('');
+  const g=`gist-${p.n}`;
+  return`<div class="gq"><div class="gqh">${tr('stop')} · P${p.n}</div>${lang!=='en'?`<p class="hint">${esc(tr('either'))}</p>`:''}${qs}<div class="q"><label for="${g}">${esc(tr('sumup',p.n))}</label><input type="text" id="${g}" data-k="${g}" value="${esc(st.ans[g]||'')}"></div></div>`;
+}
+const FIG_ES=[['Cochlea (shown uncoiled), filled with fluid','Cóclea (desenrollada), llena de líquido'],['Ear bones','Huesos'],['Eardrum','Tímpano'],['Basilar membrane','Membrana basilar'],['hair cells','células ciliadas'],['high pitch (base)','tono agudo (base)'],['low pitch (tip)','tono grave (punta)'],['electrical signal','señal eléctrica'],['>Brain<','>Cerebro<']];
+function renderReading(){
+  const dir=lang==='es'?(cfg.r3dir_es||cfg.r3dir):lang==='both'&&cfg.r3dir_es?null:cfg.r3dir;
+  let h=R3.length?`<div class="banner"><div class="bl">${esc(tr('banner'))}</div><ol>${R3.map((r,i)=>`<li class="rq${i===activeQ?' on':''}" data-q="${i}" style="${qc(i)}"><span class="qtag">Q${i+1}</span><span>${qtxt(r.q,r.qes)}</span></li>`).join('')}</ol>${dir!=null?(dir?`<p class="bd">${esc(dir)}</p>`:''):`<p class="bd">${esc(cfg.r3dir)}<span class="qes" lang="es">${esc(cfg.r3dir_es)}</span></p>`}</div>`:'';
+  h+=`<h2 class="rt">${both(cfg.rtitle||'',cfg.rtitle_es)}</h2>`;
+  const showEs=lang==='both'&&ALIGN;
+  M.P.forEach((p,pi)=>{
+    if(p.t==='h'){h+=`<h3 class="rh">${esc(p.text)}${showEs?`<span class="rhes" lang="es">${esc(MES.P[pi].text)}</span>`:''}</h3>`;return}
+    const es=showEs?`<div class="estr" lang="es"><button class="pplay" data-playes="${pi}">${tr('listenEs')}</button><p>${MES.P[pi].s.map(si=>{const s=MES.S[si];return(s.num?`<sup class="sn">${s.num}</sup>`:'')+esc(plainSent(MES,s))}).join(' ')}</p></div>`:'';
+    h+=`<section class="para ${p.t}"><div class="pnum">${p.t==='p'?`<b>P${p.n}</b>`:tr('src')}<button class="pplay" data-play="${p.s[0]}">${tr('listen')}</button></div><p>${p.s.map(si=>sentHTML(M.S[si])).join(' ')}</p>${es}${p.t==='p'?gqHTML(p):''}</section>`;
+    if(p.t==='p'&&cfg.fig&&p.n===1){let svg=$('#fig-ear').innerHTML;if(lang==='es')FIG_ES.forEach(([a,b])=>svg=svg.split(a).join(b));h+=`<figure class="fig1">${svg}<figcaption>${esc(tr('figcap'))}</figcaption></figure>`}
+  });
+  $('#reading').innerHTML=h;paint();
+}
+function paint(){
+  $$('#reading .w').forEach(e=>e.classList.toggle('circ',!!st.circ[ck(e.dataset.w)]));
+  $$('#reading .s').forEach(e=>{const i=e.dataset.s,q=st.box[i];e.classList.toggle('hl',!!st.hl[i]);if(q!=null){e.classList.add('bx');e.dataset.q='Q'+(q+1);e.style.cssText=qc(q)}else{e.classList.remove('bx');delete e.dataset.q;e.style.cssText=''}});
+  $$('#reading .rq').forEach(e=>e.classList.toggle('on',+e.dataset.q===activeQ));
+}
+const chkHTML=m=>`<ul class="chk" id="chk">${checks()[m].map(([t,ok])=>`<li class="${ok?'ok':''}">${esc(t)}</li>`).join('')}</ul>`;
+const selfBtn=()=>`<button class="mini" data-self style="margin-top:8px">${tr('self')}</button>`;
+const eitherNote=()=>lang!=='en'?`<p class="hint">${esc(tr('either'))}</p>`:'';
+function sentText(si){return plainSent(M,M.S[si]).trim()}
+function helperHTML(L){if(!L)return'';let h=`<p class="hint">${tr('helper')}${esc(L.d)}</p>`;if(L.es)h+=`<p class="es">${tr('other')}${esc(L.es)}</p>`;const d=lang==='both'?esDefOf(L):null;if(d)h+=`<p class="es">${tr('esDef')}${esc(d.d)}</p>`;return h}
+function renderSide(){
+  let h='';
+  if(mode===1){
+    const b=bank();
+    h=`<div class="card"><h2>${tr('r1h')}</h2>${timeHTML(1)}<p>${tr('r1p')}</p>${chkHTML(1)}${selfBtn()}</div>
+    <div class="card"><h2>${tr('wbank')}</h2>${eitherNote()}${b.length?b.map(([t,wi])=>{const L=lookup(wi);return`<div class="wb"><div class="wbh"><b>${esc(t)}</b><button class="mini" data-say="${esc(t)}">${tr('hear')}</button></div>${L?helperHTML(L):`<p class="hint">${tr('noHelper')}</p>${SAMPLE?`<button class="mini" data-ai="${wi}">${tr('askClaude')}</button>`:''}`}<label class="hint" for="def-${wi}">${tr('own')}</label><textarea id="def-${wi}" data-k="def-${esc(t)}" rows="2">${esc(st.ans['def-'+t]||'')}</textarea></div>`}).join(''):`<p class="hint">${tr('noCirc')}</p>`}</div>`;
+  }else if(mode===2){
+    h=`<div class="card"><h2>${tr('r2h')}</h2>${timeHTML(2)}<p>${tr('r2p')}</p>${chkHTML(2)}${selfBtn()}</div>
+    <div class="card"><h2>${tr('mainIdeas')}</h2>${paras().map(p=>{const hs=p.s.filter(si=>st.hl[si]);return`<h3>P${p.n}</h3>${hs.length?hs.map(si=>`<p class="ev" style="--qc:var(--hl)">${esc(sentText(si))}</p>`).join(''):`<p class="hint">${tr('noHl')}</p>`}`}).join('')}</div>`;
+  }else if(mode===3){
+    h=`<div class="card"><h2>${tr('r3h')}</h2>${timeHTML(3)}<p>${tr('r3p')}</p><div class="chips">${R3.map((r,i)=>`<button class="chip${i===activeQ?' on':''}" data-q="${i}" style="${qc(i)}">${tr('boxing',i+1)}</button>`).join('')}</div>${chkHTML(3)}${selfBtn()}</div>`+
+    R3.map((r,i)=>{const ev=Object.keys(st.box).filter(k=>st.box[k]===i).map(Number).sort((a,b)=>a-b);return`<div class="card" style="${qc(i)}"><h2><span class="qtag">Q${i+1}</span> ${qtxt(r.q,r.qes)}</h2><h3>${tr('myEv')}</h3>${ev.length?ev.map(si=>`<p class="ev"><span class="evn">${tr('sent')} ${M.S[si].num||''}</span>${esc(sentText(si))}</p>`).join(''):`<p class="hint">${tr('noBox')}</p>`}<button class="mini" data-hint="${i}">${tr('needHint')}</button><p class="fb" id="fb${i}"></p><h3><label for="r3-${i}">${tr('myAns')}</label></h3>${eitherNote()}${r.frame?`<p class="hint">${tr('starter')}${esc(r.frame)}</p><button class="mini" data-frame="${i}" style="margin-bottom:6px">${tr('useStarter')}</button>`:''}<textarea id="r3-${i}" data-k="r3-${i}" rows="4" placeholder="${esc(tr('ansPh'))}">${esc(st.ans['r3-'+i]||'')}</textarea></div>`}).join('');
+  }else{
+    h=`<div class="card"><h2>${tr('r4h')}</h2>${timeHTML(4)}<label class="hint" for="nm">${tr('name')}</label><input type="text" id="nm" data-k="name" value="${esc(st.ans.name||'')}"><label class="hint" for="pd">${tr('period')}</label><input type="text" id="pd" data-k="period" value="${esc(st.ans.period||'')}">
+    <ol class="steps"><li>${tr('st1')}</li><li>${tr('st2')}</li><li>${tr('st3')}</li></ol>
+    <div class="chips"><button class="btn pri" data-copy>${tr('copy')}</button>${DL?`<button class="btn" data-docx>${tr('dl')}</button>`:''}</div><p class="fb" id="cpfb"></p>${DL?`<p class="hint">${tr('dlNote')}</p>`:''}
+    <h3>${tr('preview')}</h3><div class="prev" id="prev">${toHTML(workModel())}</div>
+    <p style="margin-top:14px"><button class="mini" data-reset>${tr('erase')}</button></p></div>
+    <div class="card" id="scCard"><h2>${tr('scH')}</h2><p class="hint">${tr('scP')}</p><button class="btn pri" data-sccopy>${tr('scCopy')}</button><textarea id="scOut" class="code" rows="3" readonly aria-label="${esc(tr('xCode'))}">${esc(CODE)}</textarea><p class="fb" id="scfb"></p>
+    <h3><label for="scIn">${tr('scLoadL')}</label></h3><textarea id="scIn" class="code" rows="3"></textarea><button class="btn" data-scload style="margin-top:6px">${tr('scLoad')}</button><p class="fb" id="scfb2"></p></div>`;
+  }
+  $('#side').innerHTML=h;
+}
+function refreshChecks(){const c=$('#chk');if(c&&mode<4)c.outerHTML=chkHTML(mode);renderTabs();const pv=$('#prev');if(pv)pv.innerHTML=toHTML(workModel())}
+const evOf=i=>Object.keys(st.box).filter(k=>st.box[k]===i).map(Number).sort((a,b)=>a-b);
+function summary(){
+  const L=[`${tr('xName')}${st.ans.name||''}${tr('xPeriod')}${st.ans.period||''}`,`${pick(cfg.title,cfg.title_es)} — ${pick(cfg.rtitle||'',cfg.rtitle_es)}`,'',tr('xR1')];
+  const b=bank();L.push(...(b.length?b.map(([t])=>`- ${t}: ${st.ans['def-'+t]||tr('xNotYet')}`):['- '+tr('xNone')]));
+  L.push('',tr('xR2'));
+  paras().forEach(p=>{L.push(`P${p.n} ${tr('xMainIdea')}${p.s.filter(si=>st.hl[si]).map(sentText).join(' ')||tr('xNone')}`);gqList(p).forEach((q,k)=>L.push(`  ${qplain(q.q,q.qes)}`,`  ${st.ans[`gq-${p.n}-${k}`]||''}`));L.push(`  ${tr('xSum')}${st.ans['gist-'+p.n]||''}`)});
+  L.push('',tr('xR3'));
+  R3.forEach((r,i)=>{L.push(`Q${i+1}. ${qplain(r.q,r.qes)}`);evOf(i).forEach(si=>L.push(`  ${tr('sent')} ${M.S[si].num}: "${sentText(si)}"`));L.push(`  ${tr('xMyAns')}${st.ans['r3-'+i]||''}`,'')});
+  if(CODE)L.push(tr('xCode')+': '+CODE);
+  return L.join('\n');
+}
+/* ---------- export: one model, two renderers ---------- */
+const BOXC=['#d6e4fb','#cdeee9','#e6d9f7'];
+function workModel(){
+  const B=[],P=(k,runs)=>B.push({k,runs:typeof runs==='string'?[{t:runs}]:runs});
+  P('h1',pick(cfg.title,cfg.title_es));P('p',[{t:tr('xName'),b:1},{t:st.ans.name||'__________'},{t:tr('xPeriod'),b:1},{t:st.ans.period||'____'}]);
+  P('p',[{t:tr('xReading'),b:1},{t:pick(cfg.rtitle||'',cfg.rtitle_es)}]);
+  if(R3.length){P('h2',tr('xQs'));R3.forEach((r,i)=>P('p',[{t:`Q${i+1}. `,b:1,box:i},{t:qplain(r.q,r.qes)}]))}
+  P('h2',tr('xMarked'));
+  P('p',[{t:tr('xKey')},{t:tr('xCirc'),circ:1},{t:'   '},{t:tr('xMain'),hl:1},{t:'   '},{t:`[Q1] ${tr('xEv')}`,box:0,b:1},{t:'   '},{t:`[Q2] ${tr('xEv')}`,box:1,b:1}]);
+  M.P.forEach(p=>{
+    if(p.t==='h'){P('h3',p.text);return}
+    const runs=[{t:p.t==='p'?`P${p.n}  `:tr('xSrc'),b:1}];
+    p.s.forEach(si=>{const s=M.S[si],q=st.box[si],hl=!!st.hl[si],bx=q!=null?q:undefined;
+      if(s.num)runs.push({t:`(${s.num}) `,b:1});
+      if(bx!=null)runs.push({t:`[Q${bx+1}] `,b:1,box:bx});
+      s.toks.forEach(tk=>{if(tk.url)return;if(tk.txt!=null){runs.push({t:tk.txt+' ',hl,box:bx});return}
+        runs.push({t:tk.pre,hl,box:bx},{t:M.W[tk.w].core,hl,box:bx,circ:!!st.circ[ck(tk.w)]},{t:tk.post+' ',hl,box:bx})});
+    });
+    P('p',runs);
+  });
+  P('h2',tr('xR1'));const b=bank();
+  if(b.length)b.forEach(([t])=>P('p',[{t:t+': ',b:1,circ:1},{t:st.ans['def-'+t]||tr('xNotYet')}]));else P('p',tr('xNone'));
+  P('h2',tr('xR2'));
+  paras().forEach(p=>{P('h3',`P${p.n}`);P('p',[{t:tr('xMainIdea'),b:1},{t:p.s.filter(si=>st.hl[si]).map(sentText).join(' ')||tr('xNone'),hl:p.s.some(si=>st.hl[si])}]);
+    gqList(p).forEach((q,k)=>{P('p',[{t:qplain(q.q,q.qes),b:1}]);P('p',st.ans[`gq-${p.n}-${k}`]||tr('xNoAns'))});
+    P('p',[{t:tr('xSum'),b:1},{t:st.ans['gist-'+p.n]||''}])});
+  P('h2',tr('xR3'));
+  R3.forEach((r,i)=>{P('h3',`Q${i+1}. ${qplain(r.q,r.qes)}`);const ev=evOf(i);
+    P('p',[{t:tr('xMyEv'),b:1}]);ev.length?ev.forEach(si=>P('p',[{t:`${tr('sent')} ${M.S[si].num}: `,b:1},{t:`"${sentText(si)}"`,box:i}])):P('p',tr('xNoBox'));
+    P('p',[{t:tr('xMyAns'),b:1},{t:st.ans['r3-'+i]||tr('xNotYet')}])});
+  if(CODE){P('h2',tr('xCode'));P('p',tr('xCodeNote'));P('code',CODE)}
+  return B;
+}
+function toHTML(B){
+  return B.map(bl=>{const tag=bl.k==='p'||bl.k==='code'?'p':bl.k;return`<${tag} style="font-family:Arial,sans-serif${bl.k==='code'?';font-size:9pt;word-break:break-all;color:#555':''}">`+bl.runs.filter(r=>r.t).map(r=>{const s=[];if(r.b)s.push('font-weight:700');if(r.circ)s.push('color:#d0342c;font-weight:700;text-decoration:underline');if(r.box!=null)s.push('background:'+BOXC[r.box%3]);if(r.hl)s.push('background:#ffe45c');return s.length?`<span style="${s.join(';')}">${esc(r.t)}</span>`:esc(r.t)}).join('')+`</${tag}>`}).join('');
+}
+const xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toDocx(B){
+  const SZ={h1:36,h2:28,h3:24,p:22,code:16};
+  const body=B.map(bl=>`<w:p><w:pPr><w:spacing w:before="${bl.k==='h2'?240:bl.k==='h3'?120:0}" w:after="${bl.k==='p'?100:80}" w:line="${bl.k==='p'?300:240}" w:lineRule="auto"/></w:pPr>`+bl.runs.filter(r=>r.t).map(r=>{let pr='<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>';
+    if(r.b||r.circ||(bl.k!=='p'&&bl.k!=='code'))pr+='<w:b/>';if(r.circ)pr+='<w:color w:val="D0342C"/><w:u w:val="single"/>';else if(bl.k==='h2')pr+='<w:color w:val="7D2435"/>';
+    if(r.hl)pr+='<w:highlight w:val="yellow"/>';else if(r.box!=null)pr+=`<w:shd w:val="clear" w:color="auto" w:fill="${BOXC[r.box%3].slice(1).toUpperCase()}"/>`;
+    pr+=`<w:sz w:val="${SZ[bl.k]}"/>`;return`<w:r><w:rPr>${pr}</w:rPr><w:t xml:space="preserve">${xe(r.t)}</w:t></w:r>`}).join('')+'</w:p>').join('');
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+  const rel=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+  const en=new TextEncoder();return zip([['[Content_Types].xml',ct],['_rels/.rels',rel],['word/document.xml',doc]].map(([n,d])=>({n:en.encode(n),d:en.encode(d)})));
+}
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRCT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zip(files){
+  const parts=[],cen=[];let off=0;
+  for(const f of files){const c=crc32(f.d),L=f.d.length,N=f.n.length;
+    const h=new DataView(new ArrayBuffer(30));[[0,0x04034b50,4],[4,20,2],[12,0x21,2],[14,c,4],[18,L,4],[22,L,4],[26,N,2]].forEach(([o,v,s])=>s===4?h.setUint32(o,v,true):h.setUint16(o,v,true));
+    parts.push(new Uint8Array(h.buffer),f.n,f.d);
+    const e=new DataView(new ArrayBuffer(46));[[0,0x02014b50,4],[4,20,2],[6,20,2],[14,0x21,2],[16,c,4],[20,L,4],[24,L,4],[28,N,2],[42,off,4]].forEach(([o,v,s])=>s===4?e.setUint32(o,v,true):e.setUint16(o,v,true));
+    cen.push(new Uint8Array(e.buffer),f.n);off+=30+N+L}
+  const cs=cen.reduce((a,b)=>a+b.length,0),z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(z.buffer)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+const fname=()=>`${(st.ans.name||'My').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')||'My'}_Three_Reads.docx`;
+function setMode(m,quiet){mode=m;document.body.className='m'+m;renderTabs();renderSide();paint();hidePop();if(!quiet)maybeTour()}
+
+/* ---------- read aloud ---------- */
+const synth=window.speechSynthesis;let playing=false,cur=0,curU=null,estT=null,lastW=null;
+const voicesFor=lp=>synth?synth.getVoices().filter(v=>v.lang.toLowerCase().startsWith(lp)):[];
+const bestVoice=lp=>{const vs=voicesFor(lp);return lp==='es'?(vs.find(v=>/es[-_](MX|US)/i.test(v.lang))||vs[0]):(vs.find(v=>v.default&&/US/i.test(v.lang))||vs.find(v=>/en[-_]US/i.test(v.lang))||vs[0])};
+function fillVoices(){if(!synth)return;const lp=RL(),vs=voicesFor(lp),sel=$('#voice'),old=sel.value;sel.innerHTML=vs.map(v=>`<option value="${esc(v.name)}">${esc(v.name.replace(/\(.*?\)/g,'').trim())}</option>`).join('');
+  if(old&&vs.some(v=>v.name===old))sel.value=old;else{const d=bestVoice(lp);if(d)sel.value=d.name}}
+const curVoice=()=>synth.getVoices().find(v=>v.name===$('#voice').value);
+const voiceUtter=(u,lp)=>{const v=lp===RL()?curVoice():bestVoice(lp);if(v){u.voice=v;u.lang=v.lang}else u.lang=lp==='es'?'es-MX':'en-US'};
+if(synth){synth.onvoiceschanged=fillVoices}else{$('#play').disabled=true}
+const rate=()=>+$('#rate').value;
+function setWord(wi){
+  if(lastW!=null){const o=$(`#reading .w[data-w="${lastW}"]`);o&&o.classList.remove('now')}
+  lastW=wi;if(wi==null)return;const e=$(`#reading .w[data-w="${wi}"]`);if(!e)return;e.classList.add('now');
+  const r=e.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-150)e.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  const L=lookup(wi);if(L&&!isStop(L.term))$('#spot').innerHTML=`<span><b>${esc(L.term)}</b>${esc(L.d)}${L.es?` <span class="es">· ${esc(L.es)}</span>`:''}</span>`;
+}
+function sayClass(si){$$('#reading .s.say').forEach(e=>e.classList.remove('say'));if(si!=null){const e=$(`#reading .s[data-s="${si}"]`);e&&e.classList.add('say')}}
+function estimate(s,from){clearTimeout(estT);let k=from;const step=()=>{if(!playing||k>=s.w.length)return;setWord(s.w[k]);const len=M.W[s.w[k]].core.length;k++;estT=setTimeout(step,(260+len*55)/rate())};step()}
+function speakSent(){
+  if(!playing)return;
+  if(cur>=M.S.length){stopPlay();st.heard[mode]=true;save();refreshChecks();$('#spot').textContent=tr('done');return}
+  const s=M.S[cur];sayClass(cur);if(s.w.length)setWord(s.w[0]);
+  const u=new SpeechSynthesisUtterance(plainSent(M,s));u.rate=rate();voiceUtter(u,RL());
+  let gotB=false;curU=u;
+  u.onboundary=e=>{if(u!==curU||(e.name&&e.name!=='word'))return;gotB=true;clearTimeout(estT);let best=s.w[0];for(const wi of s.w)if(M.W[wi].start<=e.charIndex)best=wi;setWord(best)};
+  u.onstart=()=>setTimeout(()=>{if(u===curU&&playing&&!gotB)estimate(s,1)},700);
+  u.onend=()=>{if(u!==curU)return;clearTimeout(estT);cur++;speakSent()};
+  u.onerror=u.onend;
+  synth.speak(u);
+}
+function startPlay(from){if(!synth)return;hidePop();synth.cancel();curU=null;clearTimeout(estT);cur=from;playing=true;$('#play').textContent=tr('pause');setTimeout(speakSent,60)}
+function stopPlay(){playing=false;curU=null;clearTimeout(estT);synth&&synth.cancel();$('#play').textContent=cur>0&&cur<M.S.length?tr('keep'):tr('play');sayClass(null);setWord(null)}
+function sayText(t,lp){if(!synth)return;if(playing)stopPlay();synth.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=Math.min(rate(),.9);voiceUtter(u,lp||RL());synth.speak(u)}
+function playEs(pi){if(!MES)return;sayText(MES.P[pi].s.map(si=>plainSent(MES,MES.S[si])).join(' '),'es')}
+$('#play').onclick=()=>playing?stopPlay():startPlay(cur>=M.S.length?0:cur);
+$('#restart').onclick=()=>startPlay(0);
+$('#rate').addEventListener('change',()=>{if(mode<4)renderSide()});
+
+/* ---------- word popover ---------- */
+const pop=$('#pop');let popW=null,hoverT;
+function hidePop(){pop.hidden=true;popW=null}
+function openPop(wi,el,pinned){
+  const L=lookup(wi),t=L?L.term:M.W[wi].core.toLowerCase();popW=wi;
+  let h=`<div class="ph"><b>${esc(t)}</b><button class="mini" data-say="${esc(t)}">${tr('hear')}</button><button class="x" data-close aria-label="Close">×</button></div>`;
+  if(L){h+=`<p>${esc(L.d)}</p>`;if(L.es)h+=`<p class="es">${tr('other')}${esc(L.es)}${lang==='both'&&RL()==='en'?` <button class="mini" data-sayes="${esc(L.es.split(',')[0].trim())}">${tr('listenEs').replace('▶ ','')}</button>`:''}</p>`;const d=lang==='both'?esDefOf(L):null;if(d)h+=`<p class="es">${tr('esDef')}${esc(d.d)}</p>`}
+  else if(isStop(t))h+=`<p class="hint">${tr('common')}</p>`;
+  else h+=`<p class="hint">${tr('notList',!!SAMPLE)}</p>${SAMPLE?`<p><button class="mini" data-ai="${wi}">${tr('askHere')}</button></p>`:''}`;
+  if(mode===1)h+=`<button class="btn ${st.circ[ck(wi)]?'':'pri'}" data-circ="${wi}">${st.circ[ck(wi)]?tr('unCircle'):tr('circleIt')}</button>`;
+  pop.innerHTML=h;pop.hidden=false;pop.dataset.pin=pinned?'1':'';
+  const r=el.getBoundingClientRect(),pw=pop.offsetWidth;
+  pop.style.left=Math.max(8,Math.min(scrollX+r.left,scrollX+innerWidth-pw-8))+'px';
+  const below=r.bottom+pop.offsetHeight+160<innerHeight;
+  pop.style.top=(below?scrollY+r.bottom+8:scrollY+r.top-pop.offsetHeight-8)+'px';
+}
+async function aiDefine(wi,btn){
+  if(!SAMPLE)return;const w=M.W[wi],es=RL()==='es';btn.disabled=true;btn.textContent=tr('thinking');
+  try{
+    const sent=plainSent(M,M.S[w.s]).trim();
+    const r=await SAMPLE(es?`Ayudas a estudiantes de 8.º grado. Define la palabra "${w.core}" como se usa en esta oración: "${sent}". Responde SOLO con JSON así: {"d":"una definición sencilla en español de 15 palabras o menos","es":"la palabra en inglés"}`:`You help 8th grade students, many of them English learners. Define the word "${w.core}" as it is used in this sentence: "${sent}". Reply with ONLY JSON like {"d":"a simple definition in 15 words or fewer","es":"the Spanish word"}`,{modelTier:'quick'});
+    const j=JSON.parse(r.text.match(/\{[\s\S]*\}/)[0]);AI[aik(w.core.toLowerCase())]={d:String(j.d||''),es:String(j.es||'')};store.set('3reads:ai',AI);
+    if(popW===wi){const el=$(`#reading .w[data-w="${wi}"]`);el&&openPop(wi,el,true)}if(mode===1)renderSide();
+  }catch(e){btn.disabled=false;btn.textContent=e&&e.code==='rate_limited'?tr('busy'):tr('noAns');if(e&&e.code==='not_granted')SAMPLE=null}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,.w,.rq,a');
+  if(!t){if(!e.target.closest('#pop'))hidePop();return}
+  const d=t.dataset;
+  if(d.lang){setLang(d.lang);return}
+  if(d.mode){setMode(+d.mode);return}
+  if(d.play!=null){startPlay(+d.play);return}
+  if(d.playes!=null){playEs(+d.playes);return}
+  if(d.close!=null){hidePop();return}
+  if(d.sayes!=null){sayText(d.sayes,'es');return}
+  if(d.say!=null){sayText(d.say);return}
+  if(d.ai!=null){aiDefine(+d.ai,t);return}
+  if(d.circ!=null){const k=ck(d.circ);st.circ[k]=!st.circ[k];if(!st.circ[k])delete st.circ[k];save();paint();renderSide();renderTabs();hidePop();return}
+  if(d.ev!=null){const s=$(`#reading .s[data-s="${d.ev}"]`);if(s){s.scrollIntoView({block:'center'});s.classList.remove('flash');void s.offsetWidth;s.classList.add('flash')}return}
+  if(d.q!=null&&(t.classList.contains('chip')||(t.classList.contains('rq')&&mode===3))){activeQ=+d.q;paint();renderSide();return}
+  if(d.hint!=null){const i=+d.hint,r=R3[i],ps=[...new Set(r.keys.map(si=>MEN.P[MEN.S[si].p].n).filter(Boolean))];
+    $('#fb'+i).textContent=ps.length?tr('hintIn',ps.map(n=>'P'+n).join(', ')):tr('hintNone');return}
+  if(d.frame!=null){const i=+d.frame,ta=$('#r3-'+i);if(ta){ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+R3[i].frame;st.ans['r3-'+i]=ta.value;save();refreshChecks();ta.focus()}return}
+  if(d.self!=null){st.heard[mode]=true;save();refreshChecks();return}
+  if(d.sccopy!=null){const o=$('#scOut'),fb=$('#scfb');o.value=CODE;const sel=()=>{o.focus();o.select();fb.textContent=tr('scSel')};
+    try{navigator.clipboard.writeText(CODE).then(()=>fb.textContent=tr('scCopied'),sel)}catch(_){sel()}return}
+  if(d.scload!=null){const v=$('#scIn').value.trim(),fb=$('#scfb2');if(!v)return;
+    if(hasWork()&&!t.dataset.arm){t.dataset.arm=1;t.textContent=tr('scArm');return}
+    readCode(v).then(o=>{if(!o||o.k!==KEY){fb.textContent=tr('scOther');return}
+      st=Object.assign({circ:{},hl:{},box:{},ans:{},heard:{}},o.s||{});store.set(KEY,st);renderReading();renderTabs();renderSide();refreshCode().then(()=>{const f=$('#scfb2');if(f)f.textContent=tr('scOk')})},
+      ()=>{fb.textContent=tr('scBad');delete t.dataset.arm;t.textContent=tr('scLoad')});return}
+  if(d.copy!=null){const B=workModel(),html=`<html><body>${toHTML(B)}</body></html>`,txt=summary(),fb=$('#cpfb');
+    const ok=()=>fb.textContent=tr('copied'),plain=()=>{try{navigator.clipboard.writeText(txt).then(()=>fb.textContent=tr('copiedPlain'),sel)}catch(_){sel()}},
+    sel=()=>{const p=$('#prev'),r=document.createRange();r.selectNodeContents(p);const s=getSelection();s.removeAllRanges();s.addRange(r);fb.textContent=tr('selected')};
+    try{navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})})]).then(ok,plain)}catch(_){plain()}return}
+  if(d.docx!=null){if(!DL)return;const fb=$('#cpfb');fb.textContent=tr('making');
+    DL.save({filename:fname(),data:toDocx(workModel())}).then(()=>fb.textContent=tr('saved'),err=>fb.textContent=err&&/cancel|declin|abort/i.test(err.code+' '+err.message)?tr('canceled'):tr('noDl'));return}
+  if(d.reset!=null){if(t.dataset.arm){st={circ:{},hl:{},box:{},ans:{},heard:{}};store.set(KEY,st);refreshCode();renderReading();setMode(1)}else{t.dataset.arm=1;t.textContent=tr('eraseArm')}return}
+  if(t.classList.contains('w')){
+    const wi=+t.dataset.w,si=M.W[wi].s;
+    if(mode===2){st.hl[si]=!st.hl[si];if(!st.hl[si])delete st.hl[si];save();paint();renderSide();renderTabs();return}
+    if(mode===3){if(!R3.length)return;if(st.box[si]===activeQ)delete st.box[si];else st.box[si]=activeQ;save();paint();renderSide();renderTabs();return}
+    openPop(wi,t,true);
+  }
+});
+if(matchMedia('(hover:hover)').matches){
+  $('#reading').addEventListener('mouseover',e=>{const w=e.target.closest('.w');if(!w||pop.dataset.pin==='1'&&!pop.hidden)return;clearTimeout(hoverT);hoverT=setTimeout(()=>openPop(+w.dataset.w,w,false),280)});
+  $('#reading').addEventListener('mouseout',e=>{if(e.target.closest('.w')){clearTimeout(hoverT);if(pop.dataset.pin!=='1')hidePop()}});
+}
+document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;st.ans[k]=e.target.value;save();refreshChecks()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){hidePop();if(tourOn)endTour(true);const h=$('#help');if(h)h.remove()}});
+
+/* ---------- teacher setup ---------- */
+const F=[['title','Activity title','text'],['rtitle','Reading title','text'],['text','Reading text. Leave a blank line between paragraphs. Start a heading line with # and a source note with >. Links become video buttons.','area',14],['r3q','Read 3 questions, one per line. Optional: add >> then short exact phrases from the key sentences, split by ; (powers the Need a hint paragraph tips). Optional: add || then a sentence starter.','area',4],['r3dir','Read 3 directions','text'],['mins','About how many minutes for Read 1, Read 2, Read 3, and My work (comma-separated, like 10, 15, 15, 5)','text'],['glossary','Word list for definitions: word = student-friendly definition | Spanish','area',8],['guiding','Read 2 Stop and think questions: P1: question >> exact phrase from P1 (for Show me where). Paragraphs without questions get general close-reading questions.','area',8],
+ ['title_es','SPANISH · Activity title','text'],['rtitle_es','SPANISH · Reading title','text'],['text_es','SPANISH · Reading text. Same headings, paragraphs and number of sentences as the English, in the same order, so sentence numbers and marks line up.','area',12],['r3q_es','SPANISH · Read 3 questions, same order, one per line','area',3],['r3dir_es','SPANISH · Read 3 directions','text'],['glossary_es','SPANISH · Word list: palabra = definición | English word','area',6],['guiding_es','SPANISH · Stop and think questions, same order: P1: pregunta','area',6]];
+function openSetup(){
+  const ov=document.createElement('div');ov.className='setup';ov.id='setup';
+  ov.innerHTML=`<div class="card" role="dialog" aria-label="Teacher setup"><div class="wbh"><h2>Teacher setup</h2><button class="x" data-x aria-label="Close">×</button></div><p class="hint">Paste a new reading and questions. Preview tries it on this device; Save for students updates this page for everyone you share it with (owner only). Leave the Spanish fields empty to hide the language switch.</p>`+
+  F.map(([k,l,ty,r])=>`<label for="f-${k}">${esc(l)}</label>${ty==='area'?`<textarea id="f-${k}" rows="${r}">${esc(cfg[k]||'')}</textarea>`:`<input type="text" id="f-${k}" value="${esc(cfg[k]||'')}">`}`).join('')+
+  `<label><input type="checkbox" id="f-fig" ${cfg.fig?'checked':''}> Show the ear sound-path diagram after P1 (only for this ear reading)</label><div class="row">${SAMPLE?'<button class="btn" data-draft>Draft word list and questions with Claude</button><button class="btn" data-draftes>Draft the Spanish version with Claude</button>':''}<button class="btn" data-prev>Preview on this device</button><button class="btn pri" data-pub>Save for students</button></div><p class="fb" id="sfb"></p></div>`;
+  document.body.appendChild(ov);
+  const val=()=>{const c={...cfg};F.forEach(([k])=>c[k]=$('#f-'+k).value);c.fig=$('#f-fig').checked;return c};
+  const say=t=>$('#sfb').textContent=t;
+  const alignMsg=c=>{if(!c.text_es)return'';const a=parse(c),b=parse({text:c.text_es});const ok=a.P.length===b.P.length&&a.P.every((p,i)=>b.P[i].t===p.t&&(p.t==='h'||b.P[i].s.length===p.s.length));return ok?'':' Note: the Spanish text does not line up sentence by sentence with the English, so the Español reading will show the English text with Spanish buttons and questions.'};
+  ov.addEventListener('click',async e=>{const b=e.target.closest('button');if(e.target===ov||b&&b.dataset.x!=null){ov.remove();return}if(!b)return;
+    if(b.dataset.prev!=null){const c=val(),m=alignMsg(c);cfg=c;load();if(m){say('Previewing.'+m)}else{ov.remove();setMode(1)}return}
+    if(b.dataset.pub!=null){const c=val();if(!ARTI){say('Saving works only for the page owner, inside Claude. Preview still works on this device.');return}
+      say('Saving…'+alignMsg(c));try{await ARTI.publish(buildDoc(c));say('Saved. The page will reload with the new reading.')}catch(err){say(err&&(err.code==='not_writer'||err.code==='not_granted')?'Only the page owner can save. Preview still works on this device.':'Could not save: '+(err&&err.message||'unknown error'))}return}
+    if(b.dataset.draft!=null){const c=val(),m=parse(c);const ps=m.P.filter(p=>p.t==='p').map(p=>`P${p.n}: ${p.s.map(si=>m.S[si].say.trim()).join(' ')}`).join('\n\n');
+      b.disabled=true;say('Claude is drafting… this can take a minute.');
+      try{const r=await SAMPLE(`You are helping a middle school science teacher build a Three Reads activity for 8th graders, many of them English learners (mostly Spanish speakers).\n\nREADING (paragraphs numbered):\n${ps}\n\nREAD 3 QUESTIONS:\n${c.r3q.split('\n').map(l=>l.split('>>')[0].trim()).filter(Boolean).join('\n')}\n\nReturn ONLY JSON: {"glossary":["word = student-friendly definition, 15 words max | Spanish word", ...about 25 harder or science words from the reading],"guiding":["P1: text-dependent question that makes students reread P1 and builds toward the Read 3 questions >> an exact 3-6 word phrase copied from P1 that holds the answer", ...2 per paragraph],"r3":["each Read 3 question copied exactly >> exact phrase; exact phrase (3-6 words each, copied from the sentences that answer it)"]}`,{modelTier:'default'});
+        const j=JSON.parse(r.text.match(/\{[\s\S]*\}/)[0]);if(j.glossary)$('#f-glossary').value=j.glossary.join('\n');if(j.guiding)$('#f-guiding').value=j.guiding.join('\n');if(j.r3&&j.r3.length)$('#f-r3q').value=j.r3.join('\n');say('Draft ready. Review and edit, then Preview or Save.')}
+      catch(err){say(err&&err.code==='rate_limited'?'Claude is busy. Try again in a minute.':'Could not draft. You can still type the lists yourself.')}b.disabled=false}
+    if(b.dataset.draftes!=null){const c=val(),m=parse(c);
+      const blocks=m.P.map(p=>p.t==='h'?`HEADING: ${p.text}`:`${p.t==='note'?'SOURCE NOTE':'P'+p.n} (${p.s.length} sentences):\n${p.s.map((si,k)=>`  ${k+1}. ${m.S[si].say.trim()}`).join('\n')}`).join('\n\n');
+      b.disabled=true;say('Claude is translating… this can take a minute or two.');
+      try{const r=await SAMPLE(`Translate this 8th grade science Three Reads activity into clear, student-friendly Latin American Spanish for multilingual learners. Keep science terms accurate. Translate EACH numbered sentence as exactly ONE Spanish sentence ending with a period, question mark or exclamation point, and keep URLs unchanged at the end of their sentence. Do not split or merge sentences.\n\nTITLE: ${c.title}\nREADING TITLE: ${c.rtitle}\n\n${blocks}\n\nREAD 3 QUESTIONS:\n${c.r3q.split('\n').map(l=>l.split('>>')[0].split('||')[0].trim()).filter(Boolean).join('\n')}\nREAD 3 DIRECTIONS: ${c.r3dir}\nSTOP AND THINK QUESTIONS:\n${c.guiding.split('\n').map(l=>l.split('>>')[0].trim()).filter(Boolean).join('\n')}\nWORD LIST (English):\n${c.glossary.split('\n').map(l=>l.split('=')[0].trim()).filter(Boolean).join(', ')}\n\nReturn ONLY JSON: {"title_es":"","rtitle_es":"","blocks":[one string per block in the same order: a heading's translation, or the block's sentences joined with spaces],"r3q_es":["same order"],"r3dir_es":"","guiding_es":["P1: ... same order and P numbers"],"glossary_es":["Spanish word as it appears in your translation = simple Spanish definition, 15 words max | English word", one per word in the list]}`,{modelTier:'default'});
+        const j=JSON.parse(r.text.match(/\{[\s\S]*\}/)[0]);
+        if(j.blocks)$('#f-text_es').value=m.P.map((p,i)=>(p.t==='h'?'# ':p.t==='note'?'> ':'')+(j.blocks[i]||'')).join('\n\n');
+        [['title_es',j.title_es],['rtitle_es',j.rtitle_es],['r3dir_es',j.r3dir_es]].forEach(([k,v])=>{if(v)$('#f-'+k).value=v});
+        [['r3q_es',j.r3q_es],['guiding_es',j.guiding_es],['glossary_es',j.glossary_es]].forEach(([k,v])=>{if(v)$('#f-'+k).value=v.join('\n')});
+        say('Spanish draft ready. Have a Spanish speaker check it, then Preview or Save.'+alignMsg(val()))}
+      catch(err){say(err&&err.code==='rate_limited'?'Claude is busy. Try again in a minute.':'Could not translate. You can still paste a Spanish version yourself.')}b.disabled=false}
+  });
+}
+function buildDoc(c){
+  const d=TPL.cloneNode(true);[...d.querySelector('head').children,...d.querySelector('body').children].forEach(el=>{if(!el.hasAttribute('data-own'))el.remove()});
+  d.querySelector('#cfg').textContent=JSON.stringify(c).replace(/</g,'\\u003c');d.querySelector('title').textContent=c.title;
+  d.querySelector('body').className='m1';return'<!DOCTYPE html>\n'+d.outerHTML;
+}
+$('#openSetup').onclick=openSetup;
+
+/* ---------- guided tours, one short tour per read, in both languages ---------- */
+const firstDefWord=()=>$$('#reading .para.p .w').find(e=>{const L=lookup(+e.dataset.w);return L&&!isStop(L.term)});
+const firstSent=()=>$('#reading .para.p .s');
+const TOURS={en:{
+ intro:{m:0,name:'How this works',steps:[
+  {t:'Welcome to Three Reads!',x:'You will read the same text three times. Each time you have one job. This short tour shows you around. Each read also has its own quick tour the first time you open it.'},
+  {s:'#langsw',t:'English, Español, or Both',x:'Pick the language that helps you most. Both shows the Spanish under each English paragraph. You can switch anytime, and you can write in either language.'},
+  {s:'#tabs',t:'Your three reads',x:'Read 1: circle new words. Read 2: highlight main ideas. Read 3: box the evidence. My work: turn it in. The number on each tab shows how much of its checklist you finished.'},
+  {s:'.banner',t:'Start with the goal',x:'These are the questions you will answer after your third read. Keep them in mind every time you read.'},
+  {s:'.player .in',t:'Listen while you read',x:'Press Read aloud and follow along. Each word lights up as it is read. Use Speed to slow it down. Tap Pause anytime.'},
+  {s:'.pplay',t:'Reread one part',x:'Tap Listen from here to start reading aloud at any paragraph.'},
+  {s:'#helpBtn',t:'Need help?',x:'Tap Help anytime for answers to common questions or to watch any tour again. Your work saves on this device by itself.'}]},
+ r1:{m:1,name:'Read 1',steps:[
+  {t:'Read 1: Circle new words',x:'Your job: read along and find the words you don\'t know yet. Let\'s see how.'},
+  {s:firstDefWord,t:'Tap a word',x:'Tap any word to see what it means, plus the Spanish word. If you didn\'t know it, tap Circle it.'},
+  {s:'#side',t:'Your word bank and checklist',x:'Circled words show up here. Write what each one means in your own words. Circle at least 3, and finish the checklist before Read 2.'},
+  {s:'[data-self]',t:'Reading on your own?',x:'If you read without the audio, tap this so your checklist knows.'}]},
+ r2:{m:2,name:'Read 2',steps:[
+  {t:'Read 2: Highlight main ideas',x:'Your job: find the most important idea in each paragraph and think about what it says.'},
+  {s:firstSent,t:'Tap a sentence to highlight it',x:'Tap the sentence that tells the main idea of the paragraph. Tap it again to take the highlight off. Highlight one per paragraph.'},
+  {s:'.gq',t:'Stop and think',x:'After each paragraph, answer these questions. The answers are in the text, so look back at it.'},
+  {s:'.gq [data-ev]',t:'Stuck? Show me where',x:'Tap Show me where and the sentence with the answer will flash. Reread it, then answer in your own words.'}]},
+ r3:{m:3,name:'Read 3',steps:[
+  {t:'Read 3: Box the evidence',x:'Your job: find the sentences that answer the questions at the top, then write your answers.'},
+  {s:'#side .chips',t:'Pick a question',x:'Choose a question first. Your boxes will be the color of that question.'},
+  {s:firstSent,t:'Tap sentences to box them',x:'Tap each numbered sentence that helps answer your question. Tap it again to take the box off. Then switch questions and do it again.'},
+  {s:firstSent,t:'Every sentence has a number',x:'Use the numbers to talk about the text, like: Sentence 3 explains where the vibrations go. The numbers are the same in English and Spanish.'},
+  {s:'#side [data-hint]',t:'Stuck?',x:'Tap Need a hint to see which paragraphs to look in. There is no one perfect set of sentences. Box what helps, and explain why.'},
+  {s:'#r3-0',t:'Write your answer',x:'Answer the question in your own words and name the sentences that back you up. Try: Sentences ___ and ___ show that ___.'}]},
+ r4:{m:4,name:'Turning in',steps:[
+  {s:'#nm',t:'Add your name',x:'Type your name and period so your teacher knows it is yours.'},
+  {s:'[data-copy]',t:'Copy for Google Docs',x:'Tap Copy, open your Google Doc, and paste. Your circles, highlights and boxes come with it.'},
+  {s:'#prev',t:'Check it first',x:'This preview shows exactly what you will turn in. Anything missing? Go back and finish it.'},
+  {s:'#scCard',t:'Switching devices?',x:'Copy your save code before you leave. On another device, paste it here and tap Load my work to pick up where you left off.'}]}},
+es:{
+ intro:{m:0,name:'Cómo funciona',steps:[
+  {t:'¡Bienvenido a Tres lecturas!',x:'Vas a leer el mismo texto tres veces. Cada vez tienes un trabajo. Este recorrido corto te enseña todo. Cada lectura también tiene su propio recorrido la primera vez que la abres.'},
+  {s:'#langsw',t:'English, Español o Ambos',x:'Escoge el idioma que más te ayude. Ambos muestra el español debajo de cada párrafo en inglés. Puedes cambiar cuando quieras y escribir en cualquier idioma.'},
+  {s:'#tabs',t:'Tus tres lecturas',x:'Lectura 1: encierra palabras nuevas. Lectura 2: resalta ideas principales. Lectura 3: marca la evidencia. Mi trabajo: entrégalo. El número de cada pestaña muestra cuánto de la lista terminaste.'},
+  {s:'.banner',t:'Empieza con la meta',x:'Estas son las preguntas que vas a responder después de tu tercera lectura. Tenlas en mente cada vez que leas.'},
+  {s:'.player .in',t:'Escucha mientras lees',x:'Presiona Leer en voz alta y sigue la lectura. Cada palabra se ilumina cuando se lee. Usa Velocidad para hacerlo más lento. Toca Pausa cuando quieras.'},
+  {s:'.pplay',t:'Vuelve a leer una parte',x:'Toca Escuchar desde aquí para empezar a leer en voz alta en cualquier párrafo.'},
+  {s:'#helpBtn',t:'¿Necesitas ayuda?',x:'Toca Ayuda cuando quieras para ver respuestas a preguntas comunes o ver un recorrido otra vez. Tu trabajo se guarda solo en este dispositivo.'}]},
+ r1:{m:1,name:'Lectura 1',steps:[
+  {t:'Lectura 1: Encierra palabras nuevas',x:'Tu trabajo: lee y encuentra las palabras que todavía no conoces. Veamos cómo.'},
+  {s:firstDefWord,t:'Toca una palabra',x:'Toca cualquier palabra para ver qué significa y cómo se dice en inglés. Si no la conocías, toca Enciérrala.'},
+  {s:'#side',t:'Tu banco de palabras y tu lista',x:'Las palabras encerradas aparecen aquí. Escribe con tus propias palabras qué significa cada una. Encierra al menos 3 y termina la lista antes de la Lectura 2.'},
+  {s:'[data-self]',t:'¿Leíste por tu cuenta?',x:'Si leíste sin el audio, toca aquí para que tu lista lo sepa.'}]},
+ r2:{m:2,name:'Lectura 2',steps:[
+  {t:'Lectura 2: Resalta las ideas principales',x:'Tu trabajo: encuentra la idea más importante de cada párrafo y piensa en lo que dice.'},
+  {s:firstSent,t:'Toca una oración para resaltarla',x:'Toca la oración que dice la idea principal del párrafo. Tócala otra vez para quitar el resaltado. Resalta una por párrafo.'},
+  {s:'.gq',t:'Para y piensa',x:'Después de cada párrafo, responde estas preguntas. Las respuestas están en el texto, así que vuelve a leerlo.'},
+  {s:'.gq [data-ev]',t:'¿Atorado? Muéstrame dónde',x:'Toca Muéstrame dónde y la oración con la respuesta va a parpadear. Vuelve a leerla y responde con tus propias palabras.'}]},
+ r3:{m:3,name:'Lectura 3',steps:[
+  {t:'Lectura 3: Marca la evidencia',x:'Tu trabajo: encuentra las oraciones que responden las preguntas de arriba y luego escribe tus respuestas.'},
+  {s:'#side .chips',t:'Escoge una pregunta',x:'Primero escoge una pregunta. Tus recuadros van a ser del color de esa pregunta.'},
+  {s:firstSent,t:'Toca oraciones para marcarlas',x:'Toca cada oración numerada que ayuda a responder tu pregunta. Tócala otra vez para quitar el recuadro. Luego cambia de pregunta y hazlo otra vez.'},
+  {s:firstSent,t:'Cada oración tiene un número',x:'Usa los números para hablar del texto, por ejemplo: La oración 3 explica a dónde van las vibraciones. Los números son iguales en inglés y en español.'},
+  {s:'#side [data-hint]',t:'¿Atorado?',x:'Toca ¿Necesitas una pista? para ver en qué párrafos buscar. No hay un solo grupo perfecto de oraciones. Marca lo que ayuda y explica por qué.'},
+  {s:'#r3-0',t:'Escribe tu respuesta',x:'Responde la pregunta con tus propias palabras y nombra las oraciones que te apoyan. Prueba: Las oraciones ___ y ___ muestran que ___.'}]},
+ r4:{m:4,name:'Entregar',steps:[
+  {s:'#nm',t:'Escribe tu nombre',x:'Escribe tu nombre y tu periodo para que tu maestra sepa que es tuyo.'},
+  {s:'[data-copy]',t:'Copiar para Google Docs',x:'Toca Copiar, abre tu Google Doc y pega. Tus círculos, resaltados y recuadros se copian también.'},
+  {s:'#prev',t:'Revísalo primero',x:'Esta vista previa muestra exactamente lo que vas a entregar. ¿Falta algo? Regresa y termínalo.'},
+  {s:'#scCard',t:'¿Cambias de dispositivo?',x:'Copia tu código antes de irte. En otro dispositivo, pégalo aquí y toca Cargar mi trabajo para seguir donde te quedaste.'}]}}};
+const MODE_TOUR={1:'r1',2:'r2',3:'r3',4:'r4'};
+const seen=k=>!!store.get('3reads:tour:'+k);
+let tourOn=false,ti=0,tName='',tEls=null;
+const TT=()=>TOURS[UI()][tName];
+const T=()=>TT().steps.filter(s=>s.s!=='#langsw'||!$('#langsw').hidden);
+function startTour(name){if(tourOn)endTour(true);hidePop();if(playing)stopPlay();$('#help')&&$('#help').remove();
+  const m=TOURS.en[name].m;if(m&&m!==mode)setMode(m,true);tName=name;tourOn=true;ti=0;
+  tEls={b:document.createElement('div'),h:document.createElement('div'),c:document.createElement('div')};
+  tEls.b.className='tour-block';tEls.h.className='tour-hole';tEls.c.className='tour-card';tEls.c.setAttribute('role','dialog');tEls.c.setAttribute('aria-live','polite');
+  document.body.append(tEls.b,tEls.h,tEls.c);
+  tEls.c.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tn!=null)ti<T().length-1?showStep(ti+1):endTour();if(b.dataset.tb!=null)showStep(ti-1);if(b.dataset.te!=null)endTour()});
+  showStep(0)}
+function tgt(){const s=T()[ti].s;return s?(typeof s==='function'?s():$(s)):null}
+function showStep(i){ti=i;const S=T()[i],n=T().length,last=i===n-1;
+  tEls.c.innerHTML=`<div class="ct" style="margin-bottom:6px">${esc(TT().name)} · ${tr('tour')}</div><div class="dots">${T().map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div><h2>${esc(S.t)}</h2><p>${esc(S.x)}</p><div class="row"><span class="ct">${tr('of',i+1,n)}</span>${i?`<button class="mini" data-tb>${tr('back')}</button>`:`<button class="mini" data-te>${tr('skip')}</button>`}<button class="btn pri" data-tn>${last?(tName==='intro'?tr('startR1'):tr('gotIt')):tr('next')}</button></div>`;
+  const el=tgt();if(el){const r=el.getBoundingClientRect();if(r.top<60||r.bottom>innerHeight-140)el.scrollIntoView({block:'center'})}
+  setTimeout(place,el?60:0);tEls.c.querySelector('[data-tn]').focus({preventScroll:true})}
+function place(){if(!tourOn)return;const el=tgt(),c=tEls.c,cw=c.offsetWidth,ch=c.offsetHeight;
+  if(!el){tEls.h.style.display='none';tEls.b.classList.add('dim');c.style.left=(innerWidth-cw)/2+'px';c.style.top=Math.max(12,(innerHeight-ch)/2)+'px';return}
+  tEls.b.classList.remove('dim');tEls.h.style.display='';const r=el.getBoundingClientRect(),pd=6;
+  const top=Math.max(4,r.top-pd),bot=Math.min(innerHeight-4,r.bottom+pd);
+  Object.assign(tEls.h.style,{left:r.left-pd+'px',top:top+'px',width:r.width+pd*2+'px',height:Math.max(0,bot-top)+'px'});
+  let y=bot+12;if(y+ch>innerHeight-8)y=top-ch-12;if(y<8)y=Math.min(innerHeight-ch-8,Math.max(8,r.top+20));
+  c.style.top=y+'px';c.style.left=Math.max(12,Math.min(r.left,innerWidth-cw-12))+'px'}
+function endTour(silent){const was=tName;tourOn=false;Object.values(tEls||{}).forEach(e=>e.remove());tEls=null;store.set('3reads:tour:'+was,1);
+  if(silent)return;if(was==='intro'){if(mode!==1)setMode(1,true);if(!seen('r1'))setTimeout(()=>startTour('r1'),250);else scrollTo(0,0)}}
+function maybeTour(){const k=MODE_TOUR[mode];if(k&&!tourOn&&seen('intro')&&!seen(k))setTimeout(()=>{if(!tourOn&&MODE_TOUR[mode]===k)startTour(k)},300)}
+addEventListener('resize',place);addEventListener('scroll',()=>tourOn&&place(),{passive:true});
+
+/* ---------- help ---------- */
+const FAQ={en:[
+ ['Language',[
+  ['Can I read in Spanish?','Yes. Use the English / Español / Both switch at the top. Both shows the Spanish under each English paragraph. The sentence numbers are the same in both languages.'],
+  ['Can I write my answers in Spanish?','Yes. You can write in English, Spanish, or both. Use the language that helps you show what you understand.']]],
+ ['Listening',[
+  ["I can't hear anything.","Turn up the volume. On an iPad, make sure Silent mode is off (swipe down from the top right corner and check the bell icon). If you use headphones, check that they are connected. Then tap Read aloud again or pick a different voice. Still nothing? Read on your own and tap I read it on my own, without audio."],
+  ['It reads too fast (or too slow).','Change Speed in the bar at the bottom, then press Read aloud again.'],
+  ['How do I hear one part again?','Tap Listen from here above any paragraph. To hear just one word, tap the word, then Hear it.'],
+  ['Do I have to use the audio?','No. You can read silently. Tap I read it on my own, without audio so your checklist knows.']]],
+ ['Read 1: Circling words',[
+  ['Which words should I circle?',"Any word you can't explain to a friend. Circle at least 3. It is OK to circle more!"],
+  ["The word I tapped doesn't have a meaning.",'Use clues: reread the sentence before and after it. Look for parts of the word you know. You can also ask a partner or your teacher.'],
+  ['How do I take a circle off?','Tap the word again, then tap Remove the circle.'],
+  ['Can I just copy the helper definition?','No. Write it in your own words, the way you would explain it to a friend. That is how you learn it.']]],
+ ['Read 2: Main ideas',[
+  ["What's a main idea?",'The most important point of the paragraph. The other sentences are about it or explain it. It is often the first or last sentence. Highlight one for each paragraph.'],
+  ['How do I take a highlight off?','Tap the sentence again.'],
+  ["I don't know the answer to a Stop and think question.",'Tap Show me where. The sentence with the answer will flash. Reread it, then answer using words from the text.']]],
+ ['Read 3: Boxing evidence',[
+  ['How many sentences should I box?','Box every sentence you think helps answer the question. There is no one perfect set. Just be ready to explain why, using the sentence numbers. Stuck? Tap Need a hint.'],
+  ['What are the little numbers?','Every sentence has a number so you can point to it, like: Sentence 5 shows that different pitches vibrate different areas.'],
+  ['I boxed a sentence for the wrong question.','Tap the sentence to take the box off. Pick the right question, then tap the sentence again.'],
+  ['How do I write my answer?','Try: Sentences ___ and ___ show that ___. Answer the question, name your boxed sentences, then explain in your own words.']]],
+ ['Saving and turning in',[
+  ['Did my work save?','Yes. It saves by itself on this device and this browser. If you switch devices or clear your browser, it will not be there. Before you leave, copy your save code (or Copy for Google Docs, which includes the code).'],
+  ['I switched devices and my work is gone.','Go to My work, paste your save code in Paste a save code, and tap Load my work. If you copied your work into Google Docs, your code is at the bottom of that doc.'],
+  ['How do I turn it in?','Go to My work. Type your name and period, tap Copy for Google Docs, then paste into your Google Doc.'],
+  ["Copy didn't work.",'If your work gets selected, use your device\'s Copy command instead. Or tap Download Word file (if you see it) and upload the file to Google Classroom.'],
+  ["Why doesn't my tab say 3/3?",'Open that read and look at the checklist. Each box gets a check when you finish that step.']]]],
+es:[
+ ['Idioma',[
+  ['¿Puedo leer en inglés?','Sí. Usa el botón English / Español / Ambos de arriba. Ambos muestra el español debajo de cada párrafo en inglés. Los números de las oraciones son iguales en los dos idiomas.'],
+  ['¿Puedo escribir mis respuestas en español?','Sí. Puedes escribir en español, en inglés o en los dos. Usa el idioma que te ayude a mostrar lo que entiendes.']]],
+ ['Escuchar',[
+  ['No escucho nada.','Sube el volumen. En un iPad, revisa que el modo Silencio esté apagado (desliza hacia abajo desde la esquina de arriba a la derecha y revisa la campana). Si usas audífonos, revisa que estén conectados. Luego toca Leer en voz alta otra vez o escoge otra voz. ¿Todavía nada? Lee por tu cuenta y toca Lo leí por mi cuenta, sin audio.'],
+  ['Lee muy rápido (o muy lento).','Cambia la Velocidad en la barra de abajo y presiona Leer en voz alta otra vez.'],
+  ['¿Cómo escucho una parte otra vez?','Toca Escuchar desde aquí arriba de cualquier párrafo. Para escuchar solo una palabra, tócala y luego toca Escuchar.'],
+  ['¿Tengo que usar el audio?','No. Puedes leer en silencio. Toca Lo leí por mi cuenta, sin audio para que tu lista lo sepa.']]],
+ ['Lectura 1: Encerrar palabras',[
+  ['¿Qué palabras debo encerrar?','Cualquier palabra que no podrías explicarle a un amigo. Encierra al menos 3. ¡Puedes encerrar más!'],
+  ['La palabra que toqué no tiene definición.','Usa pistas: vuelve a leer la oración de antes y la de después. Busca partes de la palabra que conoces. También puedes preguntarle a un compañero o a tu maestra.'],
+  ['¿Cómo quito un círculo?','Toca la palabra otra vez y luego toca Quitar el círculo.'],
+  ['¿Puedo copiar la definición de ayuda?','No. Escríbela con tus propias palabras, como se la explicarías a un amigo. Así es como aprendes.']]],
+ ['Lectura 2: Ideas principales',[
+  ['¿Qué es una idea principal?','Es lo más importante del párrafo. Las otras oraciones hablan de ella o la explican. Muchas veces es la primera o la última oración. Resalta una en cada párrafo.'],
+  ['¿Cómo quito un resaltado?','Toca la oración otra vez.'],
+  ['No sé la respuesta de una pregunta de Para y piensa.','Toca Muéstrame dónde. La oración con la respuesta va a parpadear. Vuelve a leerla y responde usando palabras del texto.']]],
+ ['Lectura 3: Marcar evidencia',[
+  ['¿Cuántas oraciones debo marcar?','Marca cada oración que creas que ayuda a responder la pregunta. No hay un solo grupo perfecto. Solo prepárate para explicar por qué, usando los números de las oraciones. ¿Atorado? Toca ¿Necesitas una pista?'],
+  ['¿Qué son los numeritos?','Cada oración tiene un número para que puedas señalarla, por ejemplo: La oración 5 muestra que diferentes tonos hacen vibrar diferentes áreas.'],
+  ['Marqué una oración para la pregunta equivocada.','Toca la oración para quitar el recuadro. Escoge la pregunta correcta y toca la oración otra vez.'],
+  ['¿Cómo escribo mi respuesta?','Prueba: Las oraciones ___ y ___ muestran que ___. Responde la pregunta, nombra tus oraciones marcadas y explica con tus propias palabras.']]],
+ ['Guardar y entregar',[
+  ['¿Se guardó mi trabajo?','Sí. Se guarda solo en este dispositivo y este navegador. Si cambias de dispositivo o borras tu navegador, no va a estar. Antes de irte, copia tu código (o usa Copiar para Google Docs, que incluye el código).'],
+  ['Cambié de dispositivo y mi trabajo no está.','Ve a Mi trabajo, pega tu código en Pega un código para guardar y toca Cargar mi trabajo. Si copiaste tu trabajo en Google Docs, tu código está al final de ese documento.'],
+  ['¿Cómo lo entrego?','Ve a Mi trabajo. Escribe tu nombre y tu periodo, toca Copiar para Google Docs y pégalo en tu Google Doc.'],
+  ['Copiar no funcionó.','Si tu trabajo queda seleccionado, usa el comando Copiar de tu dispositivo. O toca Descargar archivo de Word (si lo ves) y sube el archivo a Google Classroom.'],
+  ['¿Por qué mi pestaña no dice 3/3?','Abre esa lectura y mira la lista. Cada casilla se marca cuando terminas ese paso.']]]]};
+function openHelp(){hidePop();const ov=document.createElement('div');ov.className='setup';ov.id='help';
+  const faq=FAQ[UI()].filter(([h])=>!$('#langsw').hidden||(h!=='Language'&&h!=='Idioma'));
+  ov.innerHTML=`<div class="card faq" role="dialog" aria-label="${tr('helpH')}"><div class="wbh"><h2>${tr('helpH')}</h2><button class="x" data-x aria-label="Close">×</button></div><h3>${tr('watchTour')}</h3><div class="row" style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(TOURS[UI()]).map(([k,v])=>`<button class="mini" data-tour="${k}">${esc(v.name)}</button>`).join('')}</div><label class="hint" for="fq">${tr('search')}</label><input type="text" id="fq" placeholder="${esc(tr('searchPh'))}">`+
+  faq.map(([h,qs])=>`<section><h3>${esc(h)}</h3>${qs.map(([q,a])=>`<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>`).join('')+`<p class="hint" id="fqn" hidden>${tr('noMatch')}</p></div>`;
+  document.body.appendChild(ov);$('#fq').addEventListener('input',e=>{const v=e.target.value.toLowerCase().trim();let n=0;$$('#help details').forEach(d=>{const ok=!v||d.textContent.toLowerCase().includes(v);d.hidden=!ok;if(ok){n++;if(v)d.open=true}});$$('#help section').forEach(s=>s.hidden=!s.querySelector('details:not([hidden])'));$('#fqn').hidden=n>0});
+  ov.addEventListener('click',e=>{const b=e.target.closest('button');if(e.target===ov||b&&b.dataset.x!=null){ov.remove();$('#helpBtn').focus()}else if(b&&b.dataset.tour){ov.remove();startTour(b.dataset.tour)}});
+  ov.querySelector('[data-x]').focus()}
+$('#helpBtn').onclick=openHelp;
+
+load();
+if(!synth)$('#spot').textContent=tr('noTTS');
+setTimeout(()=>{if(!seen('intro'))startTour('intro');else maybeTour()},700);
+if(window.claude&&claude.use){claude.use('sample').then(s=>{SAMPLE=s;if(s){if(mode===1)renderSide()}}).catch(()=>{});claude.use('artifact').then(a=>ARTI=a).catch(()=>{});claude.use('downloads').then(x=>{DL=x;if(x&&mode===4)renderSide()}).catch(()=>{})}
+}
+
+</script>
+</body>
+</html>
